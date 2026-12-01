@@ -156,49 +156,55 @@ class _DiaryTabState extends State<DiaryTab> {
 
   @override
   Widget build(BuildContext context) {
-    final totals = _calculateDailyTotals();
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
 
-    return Scaffold(
-      backgroundColor: bgColor,
-      body: SafeArea(
-        child: ListView(
-          padding: const EdgeInsets.all(16.0),
-          children: [
-            _buildHeader(),
-            const SizedBox(height: 24),
-            _buildTabSelector(),
-            const SizedBox(height: 24),
-            _buildSearchBar(),
-            const SizedBox(height: 24),
-            if (_selectedTab == 'Log Meal') ...[
-              _buildNutritionSummaryCard(totals['carbs'] ?? 0),
-              const SizedBox(height: 24),
-              Text(tr('Hoje', 'Today'),
-                  style: TextStyle(
-                      color: isHighContrast
-                          ? const Color(0xFFFFD600)
-                          : Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-            ] else ...[
-              Text(
-                  tr('Todo o Histórico (${globalDiary.length})',
-                      'All History (${globalDiary.length})'),
-                  style: TextStyle(
-                      color: isHighContrast
-                          ? const Color(0xFFFFD600)
-                          : Colors.white,
-                      fontSize: 18,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(height: 12),
-            ],
-            _buildDiaryList(),
-            const SizedBox(height: 100),
-          ],
-        ),
-      ),
+    return ValueListenableBuilder<int>(
+      valueListenable: appDataVersion,
+      builder: (context, _, __) {
+        final totals = _calculateDailyTotals();
+
+        return Scaffold(
+          backgroundColor: bgColor,
+          body: SafeArea(
+            child: ListView(
+              padding: const EdgeInsets.all(16.0),
+              children: [
+                _buildHeader(),
+                const SizedBox(height: 24),
+                _buildTabSelector(),
+                const SizedBox(height: 24),
+                _buildSearchBar(),
+                const SizedBox(height: 24),
+                if (_selectedTab == 'Log Meal') ...[
+                  _buildNutritionSummaryCard(totals['carbs'] ?? 0),
+                  const SizedBox(height: 24),
+                  Text(tr('Hoje', 'Today'),
+                      style: TextStyle(
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                ] else ...[
+                  Text(
+                      tr('Todo o Histórico (${globalDiary.length})',
+                          'All History (${globalDiary.length})'),
+                      style: TextStyle(
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 12),
+                ],
+                _buildDiaryList(),
+                const SizedBox(height: 100),
+              ],
+            ),
+          ),
+        );
+      },
     );
   }
 
