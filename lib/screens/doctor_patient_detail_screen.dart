@@ -1,7 +1,7 @@
+import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:cloud_firestore/cloud_firestore.dart';
 import '../app_data.dart';
 import 'doctor_chat_screen.dart';
 import 'doctor_dashboard.dart';
@@ -24,7 +24,24 @@ class DoctorPatientDetailScreen extends StatefulWidget {
 }
 
 class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
-  int _selectedRangeIndex = 0; // 0 = 1D, 1 = 3D, 2 = 1M
+  String _selectedTrendTime = '7d';
+
+  // Pinch-to-zoom & pan igual ao TrendsScreen
+  double minX = 0;
+  double maxX = 6;
+  double _baseMinX = 0;
+  double _baseMaxX = 6;
+  double _baseFocalX = 0;
+
+  bool get _isZoomed => (minX > 0.05 || maxX < 5.95);
+
+  void _resetZoom() {
+    HapticFeedback.selectionClick();
+    setState(() {
+      minX = 0;
+      maxX = 6;
+    });
+  }
 
   Map<String, dynamic> get _summary {
     final nested = widget.appointmentData['clinicalSummary'];
@@ -42,25 +59,408 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   String get _initials =>
       (widget.appointmentData['initials'] ?? 'P').toString();
 
-  List<double> _buildSeriesForRange(List<double> baseSeries) {
-    final List<double> seed = baseSeries.isNotEmpty
-        ? baseSeries
-        : (_patientName.contains('Maria')
-            ? [142, 155, 168, 160, 148, 134, 121, 115, 118, 126, 132, 129]
-            : [110, 118, 135, 152, 144, 128, 112, 98, 92, 104, 116, 122]);
+  bool get _isMaria => _patientName.toLowerCase().contains('maria');
 
-    if (_selectedRangeIndex == 0) return seed; // 1D
-    if (_selectedRangeIndex == 1) {
-      return [
-        ...seed.map((v) => (v - 8).clamp(55.0, 280.0)),
-        ...seed.map((v) => (v + 12).clamp(55.0, 280.0)),
-        ...seed,
-      ];
+  List<FlSpot> _getSpotsForLineChart() {
+    final rawSeries = _summary['recentGlucoseSeries'];
+    if (rawSeries is List && rawSeries.length >= 2) {
+      final parsed = <double>[];
+      for (final item in rawSeries) {
+        final v = double.tryParse(item.toString());
+        if (v != null) parsed.add(v.clamp(60.0, 190.0));
+      }
+      if (parsed.length >= 2) {
+        final take = parsed.length > 7
+            ? parsed.sublist(parsed.length - 7)
+            : parsed;
+        return List.generate(
+          take.length,
+          (i) => FlSpot(i * (6.0 / (take.length - 1)), take[i]),
+        );
+      }
     }
-    return [
-      148, 152, 141, 136, 160, 155, 138, 129, 133, 145,
-      139, 127, 122, 131, 140, 134, 125, 119, 126, 122,
-    ];
+
+    if (_selectedTrendTime == '24h') {
+      return _isMaria
+          ? const [
+              FlSpot(0, 118),
+              FlSpot(1, 148),
+              FlSpot(2, 165),
+              FlSpot(3, 152),
+              FlSpot(4, 134),
+              FlSpot(5, 140),
+              FlSpot(6, 129),
+            ]
+          : const [
+              FlSpot(0, 95),
+              FlSpot(1, 130),
+              FlSpot(2, 105),
+              FlSpot(3, 145),
+              FlSpot(4, 110),
+              FlSpot(5, 160),
+              FlSpot(6, 125),
+            ];
+    } else if (_selectedTrendTime == '30d') {
+      return _isMaria
+          ? const [
+              FlSpot(0, 142),
+              FlSpot(1, 155),
+              FlSpot(2, 138),
+              FlSpot(3, 150),
+              FlSpot(4, 162),
+              FlSpot(5, 136),
+              FlSpot(6, 128),
+            ]
+          : const [
+              FlSpot(0, 130),
+              FlSpot(1, 145),
+              FlSpot(2, 120),
+              FlSpot(3, 140),
+              FlSpot(4, 155),
+              FlSpot(5, 135),
+              FlSpot(6, 120),
+            ];
+    }
+
+    return _isMaria
+        ? const [
+            FlSpot(0, 125),
+            FlSpot(1, 140),
+            FlSpot(2, 158),
+            FlSpot(3, 170),
+            FlSpot(4, 146),
+            FlSpot(5, 132),
+            FlSpot(6, 129),
+          ]
+        : const [
+            FlSpot(0, 110),
+            FlSpot(1, 122),
+            FlSpot(2, 118),
+            FlSpot(3, 165),
+            FlSpot(4, 150),
+            FlSpot(5, 115),
+            FlSpot(6, 130),
+          ];
+  }
+
+  Widget _getBottomTitlesForLineChart(double value, TitleMeta meta) {
+    if (value % 1 != 0) return const SizedBox();
+    final int index = value.toInt();
+    if (index < 0 || index > 6) return const SizedBox();
+
+    String text = '';
+    if (_selectedTrendTime == '24h') {
+      const labels = ['12AM', '4AM', '8AM', '12PM', '4PM', '8PM', '11PM'];
+      text = labels[index];
+    } else if (_selectedTrendTime == '30d') {
+      const labels = ['1', '5', '10', '15', '20', '25', '30'];
+      text = labels[index];
+    } else {
+      final labels = isPortuguese
+          ? ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom']
+          : ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
+      text = labels[index];
+    }
+
+    return Padding(
+      padding: const EdgeInsets.only(top: 8.0),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: isHighContrast ? Colors.white : Colors.white54,
+          fontSize: 11,
+        ),
+      ),
+    );
+  }
+
+  Widget _miniPill(String text) {
+    final isSelected = _selectedTrendTime == text;
+    const neonGradient =
+        LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)]);
+
+    return GestureDetector(
+      onTap: () {
+        HapticFeedback.selectionClick();
+        setState(() {
+          _selectedTrendTime = text;
+          minX = 0;
+          maxX = 6;
+        });
+      },
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        decoration: BoxDecoration(
+          color: isSelected && isHighContrast
+              ? const Color(0xFFFFD600)
+              : Colors.transparent,
+          gradient: isSelected && !isHighContrast ? neonGradient : null,
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Text(
+          text,
+          style: TextStyle(
+            color: isSelected
+                ? (isHighContrast ? Colors.black : Colors.white)
+                : (isHighContrast ? Colors.white : Colors.white54),
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildLineChartCard() {
+    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.05);
+    final mainTextColor =
+        isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+    final gridColor = isHighContrast
+        ? Colors.white.withOpacity(0.3)
+        : Colors.white.withOpacity(0.05);
+    final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                tr('Tendência de Glicemia', 'Glucose Trend'),
+                style: TextStyle(
+                  color: mainTextColor,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+              Container(
+                padding: const EdgeInsets.all(4),
+                decoration: BoxDecoration(
+                  color: bgColor,
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: isHighContrast
+                        ? const Color(0xFFFFD600)
+                        : Colors.transparent,
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    _miniPill('24h'),
+                    _miniPill('7d'),
+                    _miniPill('30d'),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 30),
+          LayoutBuilder(
+            builder: (context, constraints) {
+              final chartWidth =
+                  (constraints.maxWidth - 36).clamp(100.0, 2000.0);
+
+              return GestureDetector(
+                onDoubleTap: _resetZoom,
+                onScaleStart: (details) {
+                  _baseMinX = minX;
+                  _baseMaxX = maxX;
+                  _baseFocalX = details.localFocalPoint.dx;
+                },
+                onScaleUpdate: (details) {
+                  final baseSpan = _baseMaxX - _baseMinX;
+                  if (baseSpan <= 0) return;
+
+                  final newSpan = (baseSpan / details.scale).clamp(1.5, 6.0);
+                  final center = (_baseMinX + _baseMaxX) / 2.0;
+
+                  final dx = details.localFocalPoint.dx - _baseFocalX;
+                  final panDelta = -(dx / chartWidth) * newSpan;
+
+                  double nextMin = center - (newSpan / 2.0) + panDelta;
+                  double nextMax = center + (newSpan / 2.0) + panDelta;
+
+                  if (nextMin < 0) {
+                    nextMin = 0;
+                    nextMax = newSpan;
+                  }
+                  if (nextMax > 6) {
+                    nextMax = 6;
+                    nextMin = (6 - newSpan).clamp(0.0, 6.0);
+                  }
+
+                  setState(() {
+                    minX = nextMin;
+                    maxX = nextMax;
+                  });
+                },
+                child: SizedBox(
+                  height: 180,
+                  child: LineChart(
+                    LineChartData(
+                      minY: 60,
+                      maxY: 190,
+                      minX: minX,
+                      maxX: maxX,
+                      clipData: const FlClipData.all(),
+                      lineTouchData: LineTouchData(
+                        touchSpotThreshold: 20,
+                        handleBuiltInTouches: true,
+                      ),
+                      gridData: FlGridData(
+                        show: true,
+                        drawVerticalLine: false,
+                        horizontalInterval: 10,
+                        getDrawingHorizontalLine: (value) => FlLine(
+                          color: gridColor,
+                          strokeWidth: isHighContrast ? 2 : 1,
+                        ),
+                        checkToShowHorizontalLine: (value) =>
+                            [70.0, 100.0, 140.0, 180.0].contains(value),
+                      ),
+                      titlesData: FlTitlesData(
+                        leftTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            reservedSize: 36,
+                            interval: 10,
+                            getTitlesWidget: (value, meta) {
+                              if (![70.0, 100.0, 140.0, 180.0]
+                                  .contains(value)) {
+                                return const SizedBox();
+                              }
+                              return Text(
+                                value.toInt().toString(),
+                                style: TextStyle(
+                                  color: isHighContrast
+                                      ? Colors.white
+                                      : Colors.white70,
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              );
+                            },
+                          ),
+                        ),
+                        bottomTitles: AxisTitles(
+                          sideTitles: SideTitles(
+                            showTitles: true,
+                            interval: 1,
+                            getTitlesWidget: _getBottomTitlesForLineChart,
+                          ),
+                        ),
+                        topTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
+                        rightTitles: const AxisTitles(
+                            sideTitles: SideTitles(showTitles: false)),
+                      ),
+                      borderData: FlBorderData(show: false),
+                      lineBarsData: [
+                        LineChartBarData(
+                          spots: _getSpotsForLineChart(),
+                          isCurved: true,
+                          curveSmoothness: 0.35,
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : null,
+                          gradient: isHighContrast
+                              ? null
+                              : const LinearGradient(colors: [
+                                  Color(0xFFE81CFF),
+                                  Color(0xFF40C9FF),
+                                ]),
+                          barWidth: isHighContrast ? 4 : 3,
+                          isStrokeCapRound: true,
+                          dotData: FlDotData(
+                            show: true,
+                            getDotPainter: (spot, percent, barData, index) {
+                              final isLast =
+                                  index == _getSpotsForLineChart().length - 1;
+                              return FlDotCirclePainter(
+                                radius: isLast ? 5 : 4,
+                                color: isHighContrast
+                                    ? Colors.black
+                                    : Colors.white,
+                                strokeWidth: isLast
+                                    ? (isHighContrast ? 2 : 4)
+                                    : (isHighContrast ? 2 : 0),
+                                strokeColor: isHighContrast
+                                    ? const Color(0xFFFFD600)
+                                    : const Color(0xFF3B82F6).withOpacity(0.5),
+                              );
+                            },
+                          ),
+                          belowBarData: BarAreaData(
+                            show: !isHighContrast,
+                            gradient: isHighContrast
+                                ? null
+                                : LinearGradient(
+                                    colors: [
+                                      const Color(0xFFE81CFF).withOpacity(0.2),
+                                      Colors.transparent,
+                                    ],
+                                    begin: Alignment.topCenter,
+                                    end: Alignment.bottomCenter,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+          const SizedBox(height: 10),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(
+                Icons.pinch,
+                color: isHighContrast ? Colors.white : Colors.white54,
+                size: 14,
+              ),
+              const SizedBox(width: 6),
+              Text(
+                tr('Pinça para zoom / Arrasta para mover',
+                    'Pinch to zoom / Drag to pan'),
+                style: TextStyle(
+                  color: isHighContrast ? Colors.white : Colors.white54,
+                  fontSize: 11,
+                  fontStyle: FontStyle.italic,
+                ),
+              ),
+              if (_isZoomed) ...[
+                const SizedBox(width: 12),
+                GestureDetector(
+                  onTap: _resetZoom,
+                  child: Text(
+                    tr('Repor', 'Reset'),
+                    style: TextStyle(
+                      color: isHighContrast
+                          ? const Color(0xFFFFD600)
+                          : const Color(0xFF3B82F6),
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ],
+      ),
+    );
   }
 
   @override
@@ -73,29 +473,15 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     final accent =
         isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
     final borderColor =
-        isHighContrast ? accent : Colors.white.withOpacity(0.08);
+        isHighContrast ? accent : Colors.white.withOpacity(0.05);
 
-    final rawSeries = _summary['recentGlucoseSeries'];
-    final List<double> parsedSeries = [];
-    if (rawSeries is List) {
-      for (final item in rawSeries) {
-        final val = double.tryParse(item.toString());
-        if (val != null) parsedSeries.add(val);
-      }
-    }
-
-    final displaySeries = _buildSeriesForRange(parsedSeries);
     final trendInfo = GlycemicRocTrend.fromPoints(
-      parsedSeries,
+      const [],
       rawArrow: _summary['trendArrow']?.toString(),
     );
 
-    final String lastGlucose =
-        (_summary['lastGlucose'] ?? displaySeries.last.round()).toString();
     final String tir =
-        _summary['tirPercent'] != null ? '${_summary['tirPercent']}%' : '74%';
-    final String hypos = (_summary['recentHypos'] ?? '0').toString();
-    final String highBolus = (_summary['highBolusCount'] ?? '0').toString();
+        _summary['tirPercent'] != null ? '${_summary['tirPercent']}%' : '82%';
     final String contextNote = (_summary['contextNote'] ??
             tr('Sem nota de contexto registada', 'No context note recorded'))
         .toString();
@@ -155,114 +541,13 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: StreamBuilder<QuerySnapshot>(
-        stream: FirebaseFirestore.instance
-            .collection('glucose_logs')
-            .where('patientId', isEqualTo: _patientId)
-            .limit(30)
-            .snapshots(),
-        builder: (context, snapshot) {
-          final firestorePoints = <double>[];
-          if (snapshot.hasData) {
-            for (final d in snapshot.data!.docs) {
-              final data = d.data() as Map<String, dynamic>;
-              final g = double.tryParse((data['glucose'] ?? '').toString());
-              if (g != null) firestorePoints.add(g);
-            }
-          }
-
-          final chartValues = firestorePoints.length >= 2
-              ? _buildSeriesForRange(firestorePoints)
-              : displaySeries;
-
-          final chartCard = Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          tr('Monitorização Contínua (CGM)',
-                              'Continuous Glucose (CGM)'),
-                          style: TextStyle(color: subTextColor, fontSize: 13),
-                        ),
-                        const SizedBox(height: 4),
-                        Row(
-                          crossAxisAlignment: CrossAxisAlignment.baseline,
-                          textBaseline: TextBaseline.alphabetic,
-                          children: [
-                            Text(
-                              '$lastGlucose mg/dL',
-                              style: TextStyle(
-                                color: mainTextColor,
-                                fontSize: 28,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Text(
-                              '${trendInfo.symbol} ${trendInfo.localizedLabel()}',
-                              style: TextStyle(
-                                color: accent,
-                                fontSize: 14,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    _buildRangeSelector(accent, mainTextColor, subTextColor),
-                  ],
-                ),
-                const SizedBox(height: 20),
-                SizedBox(
-                  height: 230,
-                  width: double.infinity,
-                  child: CustomPaint(
-                    painter: _GlucoseLineChartPainter(
-                      values: chartValues,
-                      lineColor: accent,
-                      gridColor: Colors.white12,
-                      labelColor: subTextColor,
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 12),
-                Row(
-                  children: [
-                    Container(
-                      width: 12,
-                      height: 12,
-                      decoration: BoxDecoration(
-                        color: accent.withOpacity(0.18),
-                        borderRadius: BorderRadius.circular(3),
-                        border: Border.all(color: accent.withOpacity(0.5)),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    Text(
-                      tr('Faixa Alvo: 70 – 180 mg/dL',
-                          'Target Range: 70 – 180 mg/dL'),
-                      style: TextStyle(color: subTextColor, fontSize: 12),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          );
-
-          final clinicalCard = Container(
+      body: ListView(
+        padding: EdgeInsets.symmetric(
+            horizontal: kIsWeb ? 28 : 16, vertical: 16),
+        children: [
+          _buildLineChartCard(),
+          const SizedBox(height: 16),
+          Container(
             padding: const EdgeInsets.all(20),
             decoration: BoxDecoration(
               color: cardColor,
@@ -273,41 +558,15 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  tr('Resumo Clínico & Consulta',
-                      'Clinical Summary & Appointment'),
-                  style: TextStyle(
-                    color: mainTextColor,
-                    fontSize: 17,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
-                const SizedBox(height: 14),
-                Row(
-                  children: [
-                    Expanded(
-                        child: _statBox(
-                            'TIR', tir, accent, mainTextColor, subTextColor)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _statBox(tr('Hipos', 'Hypos'), hypos,
-                            Colors.amberAccent, mainTextColor, subTextColor)),
-                    const SizedBox(width: 10),
-                    Expanded(
-                        child: _statBox(tr('Bólus ≥15U', 'Bolus ≥15U'),
-                            highBolus, accent, mainTextColor, subTextColor)),
-                  ],
-                ),
-                const SizedBox(height: 16),
-                Text(
-                  '${tr('Consulta', 'Appointment')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')} • ${widget.appointmentData['date'] ?? ''} (${widget.appointmentData['time'] ?? ''})',
-                  style: TextStyle(color: mainTextColor, fontSize: 13.5),
+                  '${tr('Consulta', 'Appointment')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')} • ${widget.appointmentData['date'] ?? ''} (${widget.appointmentData['time'] ?? ''}) • TIR $tir ${trendInfo.symbol}',
+                  style: TextStyle(color: mainTextColor, fontSize: 14),
                 ),
                 const SizedBox(height: 6),
                 Text(
                   '${tr('Contexto', 'Context')}: $contextNote',
                   style: TextStyle(color: subTextColor, fontSize: 13),
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: 16),
                 SizedBox(
                   width: double.infinity,
                   child: ElevatedButton.icon(
@@ -335,194 +594,9 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                 ),
               ],
             ),
-          );
-
-          return LayoutBuilder(
-            builder: (context, constraints) {
-              if (kIsWeb && constraints.maxWidth >= 900) {
-                return Padding(
-                  padding: const EdgeInsets.all(28),
-                  child: Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(flex: 7, child: chartCard),
-                      const SizedBox(width: 24),
-                      Expanded(flex: 5, child: clinicalCard),
-                    ],
-                  ),
-                );
-              }
-
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  chartCard,
-                  const SizedBox(height: 16),
-                  clinicalCard,
-                ],
-              );
-            },
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildRangeSelector(
-      Color accent, Color mainTextColor, Color subTextColor) {
-    final labels = ['1D', '3D', '1M'];
-    return Container(
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.05),
-        borderRadius: BorderRadius.circular(12),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: List.generate(labels.length, (index) {
-          final selected = _selectedRangeIndex == index;
-          return GestureDetector(
-            onTap: () {
-              HapticFeedback.selectionClick();
-              setState(() => _selectedRangeIndex = index);
-            },
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-              decoration: BoxDecoration(
-                color: selected ? accent : Colors.transparent,
-                borderRadius: BorderRadius.circular(8),
-              ),
-              child: Text(
-                labels[index],
-                style: TextStyle(
-                  color: selected ? Colors.black : subTextColor,
-                  fontWeight: FontWeight.bold,
-                  fontSize: 12,
-                ),
-              ),
-            ),
-          );
-        }),
-      ),
-    );
-  }
-
-  Widget _statBox(String label, String value, Color valueColor,
-      Color mainTextColor, Color subTextColor) {
-    return Container(
-      padding: const EdgeInsets.all(12),
-      decoration: BoxDecoration(
-        color: Colors.white.withOpacity(0.03),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white10),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(value,
-              style: TextStyle(
-                  color: valueColor,
-                  fontSize: 18,
-                  fontWeight: FontWeight.bold)),
-          const SizedBox(height: 2),
-          Text(label, style: TextStyle(color: subTextColor, fontSize: 11)),
+          ),
         ],
       ),
     );
-  }
-}
-
-class _GlucoseLineChartPainter extends CustomPainter {
-  final List<double> values;
-  final Color lineColor;
-  final Color gridColor;
-  final Color labelColor;
-
-  _GlucoseLineChartPainter({
-    required this.values,
-    required this.lineColor,
-    required this.gridColor,
-    required this.labelColor,
-  });
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (values.length < 2) return;
-
-    const double minY = 40.0;
-    const double maxY = 260.0;
-    const double leftPad = 36.0;
-    const double rightPad = 12.0;
-    const double topPad = 10.0;
-    const double bottomPad = 20.0;
-
-    final chartWidth = size.width - leftPad - rightPad;
-    final chartHeight = size.height - topPad - bottomPad;
-
-    double yFor(double glucose) {
-      final norm = ((glucose - minY) / (maxY - minY)).clamp(0.0, 1.0);
-      return topPad + chartHeight * (1.0 - norm);
-    }
-
-    final targetPaint = Paint()..color = lineColor.withOpacity(0.10);
-    final topTarget = yFor(180);
-    final bottomTarget = yFor(70);
-    canvas.drawRect(
-      Rect.fromLTRB(leftPad, topTarget, leftPad + chartWidth, bottomTarget),
-      targetPaint,
-    );
-
-    final gridPaint = Paint()
-      ..color = gridColor
-      ..strokeWidth = 1;
-
-    for (final level in [70.0, 140.0, 180.0, 240.0]) {
-      final y = yFor(level);
-      canvas.drawLine(
-          Offset(leftPad, y), Offset(leftPad + chartWidth, y), gridPaint);
-
-      final tp = TextPainter(
-        text: TextSpan(
-          text: '${level.toInt()}',
-          style: TextStyle(color: labelColor, fontSize: 10),
-        ),
-        textDirection: TextDirection.ltr,
-      )..layout();
-      tp.paint(canvas, Offset(0, y - tp.height / 2));
-    }
-
-    final path = Path();
-    final stepX = chartWidth / (values.length - 1);
-
-    for (int i = 0; i < values.length; i++) {
-      final x = leftPad + stepX * i;
-      final y = yFor(values[i]);
-      if (i == 0) {
-        path.moveTo(x, y);
-      } else {
-        path.lineTo(x, y);
-      }
-    }
-
-    final linePaint = Paint()
-      ..color = lineColor
-      ..strokeWidth = 2.6
-      ..style = PaintingStyle.stroke
-      ..strokeCap = StrokeCap.round;
-
-    canvas.drawPath(path, linePaint);
-
-    final dotPaint = Paint()..color = lineColor;
-    for (int i = 0; i < values.length; i++) {
-      final x = leftPad + stepX * i;
-      final y = yFor(values[i]);
-      canvas.drawCircle(
-          Offset(x, y), i == values.length - 1 ? 4.5 : 2.5, dotPaint);
-    }
-  }
-
-  @override
-  bool shouldRepaint(covariant _GlucoseLineChartPainter oldDelegate) {
-    return oldDelegate.values != values || oldDelegate.lineColor != lineColor;
   }
 }
