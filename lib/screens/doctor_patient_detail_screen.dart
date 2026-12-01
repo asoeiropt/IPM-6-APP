@@ -543,6 +543,84 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     );
   }
 
+  // --- GRID DE ESTATÍSTICAS (IGUAL AO TRENDS SCREEN) ---
+  Widget _buildStatsGrid() {
+    final spots = _getSpotsForLineChart();
+    final int avgGlucose = _summary['lastGlucose'] != null
+        ? (int.tryParse(_summary['lastGlucose'].toString()) ?? 124)
+        : (spots.map((s) => s.y).reduce((a, b) => a + b) / spots.length)
+            .round();
+    final String tirValue = _summary['tirPercent'] != null
+        ? _summary['tirPercent'].toString()
+        : (_isMaria ? '76' : '82');
+    final String hba1cValue =
+        ((avgGlucose + 46.7) / 28.7).toStringAsFixed(1);
+
+    return Row(
+      children: [
+        Expanded(
+            child: _statCard(
+                tr('Glicemia Média', 'Avg Glucose'), '$avgGlucose', 'mg/dL')),
+        const SizedBox(width: 12),
+        Expanded(
+            child: _statCard(tr('Tempo no Alvo', 'Time in Range'), tirValue, '%',
+                valueColor: isHighContrast
+                    ? const Color(0xFFFFD600)
+                    : const Color(0xFF2DD4BF))),
+        const SizedBox(width: 12),
+        Expanded(
+            child:
+                _statCard(tr('HbA1c Est.', 'Est. HbA1c'), hba1cValue, '%')),
+      ],
+    );
+  }
+
+  Widget _statCard(String title, String value, String unit,
+      {Color? valueColor}) {
+    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.05);
+    final mainTextColor =
+        isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+    final finalValueColor = valueColor ?? mainTextColor;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
+      decoration: BoxDecoration(
+          color: cardColor,
+          borderRadius: BorderRadius.circular(20),
+          border:
+              Border.all(color: borderColor, width: isHighContrast ? 2 : 1)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(title,
+              style: TextStyle(
+                  color: isHighContrast ? Colors.white : Colors.white54,
+                  fontSize: 12)),
+          const SizedBox(height: 8),
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.baseline,
+            textBaseline: TextBaseline.alphabetic,
+            children: [
+              Text(value,
+                  style: TextStyle(
+                      color: finalValueColor,
+                      fontSize: 24,
+                      fontWeight: FontWeight.bold)),
+              const SizedBox(width: 2),
+              Text(unit,
+                  style: TextStyle(
+                      color: isHighContrast ? Colors.white : Colors.white54,
+                      fontSize: 10)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
   // --- GRÁFICO DE BARRAS (PADRÃO DIÁRIO) ---
   Widget _buildBarChartCard() {
     final barHeights = _getHeightsForBarChart();
@@ -702,6 +780,88 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     }
   }
 
+  Widget _buildAppointmentCard({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+    required GlycemicRocTrend trendInfo,
+    required String contextNote,
+  }) {
+    final int recentHypos =
+        int.tryParse((_summary['recentHypos'] ?? '0').toString()) ?? 0;
+    final int highBolusCount =
+        int.tryParse((_summary['highBolusCount'] ?? '0').toString()) ?? 0;
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            tr('Detalhes da Consulta & Notas', 'Appointment Details & Notes'),
+            style: TextStyle(
+              color: mainTextColor,
+              fontSize: 16,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          const SizedBox(height: 12),
+          Text(
+            '${tr('Tipo', 'Type')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')}',
+            style: TextStyle(color: mainTextColor, fontSize: 14),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${tr('Data e Hora', 'Date & Time')}: ${widget.appointmentData['date'] ?? '--'} • ${widget.appointmentData['time'] ?? '--'}',
+            style: TextStyle(color: subTextColor, fontSize: 13),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${tr('Tendência ROC', 'ROC Trend')}: ${trendInfo.symbol} ${trendInfo.localizedLabel()} • ${tr('Hipos', 'Hypos')}: $recentHypos • ${tr('Bólus ≥15U', 'Bolus ≥15U')}: $highBolusCount',
+            style: TextStyle(color: subTextColor, fontSize: 13),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${tr('Contexto', 'Context')}: $contextNote',
+            style: TextStyle(color: mainTextColor, fontSize: 13),
+          ),
+          const SizedBox(height: 18),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                Navigator.pop(context);
+                widget.onReschedulePressed();
+              },
+              icon: const Icon(Icons.edit_calendar, size: 18),
+              label: Text(
+                tr('Remarcar Consulta', 'Reschedule Appointment'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isHighContrast
+                    ? const Color(0xFFFFD600)
+                    : const Color(0xFF3B82F6),
+                foregroundColor:
+                    isHighContrast ? Colors.black : Colors.white,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -719,8 +879,6 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       rawArrow: _summary['trendArrow']?.toString(),
     );
 
-    final String tir =
-        _summary['tirPercent'] != null ? '${_summary['tirPercent']}%' : '82%';
     final String contextNote = (_summary['contextNote'] ??
             tr('Sem nota de contexto registada', 'No context note recorded'))
         .toString();
@@ -780,65 +938,63 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           const SizedBox(width: 8),
         ],
       ),
-      body: ListView(
-        padding:
-            EdgeInsets.symmetric(horizontal: kIsWeb ? 28 : 16, vertical: 16),
-        children: [
-          _buildMainTimeSelector(),
-          const SizedBox(height: 16),
-          _buildLineChartCard(),
-          const SizedBox(height: 16),
-          _buildBarChartCard(),
-          const SizedBox(height: 16),
-          Container(
-            padding: const EdgeInsets.all(20),
-            decoration: BoxDecoration(
-              color: cardColor,
-              borderRadius: BorderRadius.circular(24),
-              border: Border.all(color: borderColor),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  '${tr('Consulta', 'Appointment')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')} • ${widget.appointmentData['date'] ?? ''} (${widget.appointmentData['time'] ?? ''}) • TIR $tir ${trendInfo.symbol}',
-                  style: TextStyle(color: mainTextColor, fontSize: 14),
-                ),
-                const SizedBox(height: 6),
-                Text(
-                  '${tr('Contexto', 'Context')}: $contextNote',
-                  style: TextStyle(color: subTextColor, fontSize: 13),
-                ),
-                const SizedBox(height: 16),
-                SizedBox(
-                  width: double.infinity,
-                  child: ElevatedButton.icon(
-                    onPressed: () {
-                      Navigator.pop(context);
-                      widget.onReschedulePressed();
-                    },
-                    icon: const Icon(Icons.calendar_month, size: 18),
-                    label: Text(
-                      tr('Remarcar Consulta', 'Reschedule Appointment'),
-                      style: const TextStyle(fontWeight: FontWeight.bold),
-                    ),
-                    style: ElevatedButton.styleFrom(
-                      backgroundColor: isHighContrast
-                          ? const Color(0xFFFFD600)
-                          : const Color(0xFF3B82F6),
-                      foregroundColor:
-                          isHighContrast ? Colors.black : Colors.white,
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final appointmentCard = _buildAppointmentCard(
+            cardColor: cardColor,
+            borderColor: borderColor,
+            mainTextColor: mainTextColor,
+            subTextColor: subTextColor,
+            trendInfo: trendInfo,
+            contextNote: contextNote,
+          );
+
+          if (kIsWeb && constraints.maxWidth >= 900) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Expanded(
+                    flex: 7,
+                    child: ListView(
+                      children: [
+                        _buildMainTimeSelector(),
+                        const SizedBox(height: 16),
+                        _buildLineChartCard(),
+                        const SizedBox(height: 16),
+                        _buildStatsGrid(),
+                        const SizedBox(height: 16),
+                        _buildBarChartCard(),
+                      ],
                     ),
                   ),
-                ),
-              ],
-            ),
-          ),
-        ],
+                  const SizedBox(width: 24),
+                  Expanded(
+                    flex: 5,
+                    child: appointmentCard,
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildMainTimeSelector(),
+              const SizedBox(height: 16),
+              _buildLineChartCard(),
+              const SizedBox(height: 16),
+              _buildStatsGrid(),
+              const SizedBox(height: 16),
+              _buildBarChartCard(),
+              const SizedBox(height: 16),
+              appointmentCard,
+              const SizedBox(height: 32),
+            ],
+          );
+        },
       ),
     );
   }
