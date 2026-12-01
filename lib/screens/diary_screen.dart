@@ -101,11 +101,13 @@ class _DiaryTabState extends State<DiaryTab> {
           final data = jsonDecode(response.body);
           if (data['status'] == 1) {
             final product = data['product'];
-            double carbs = double.tryParse(
+            final double rawCarbs = double.tryParse(
                     (product['nutriments']?['carbohydrates_100g'] ?? 0)
                         .toString()) ??
                 0.0;
-            double insulin = globalIcr > 0 ? (carbs / globalIcr) : 0.0;
+            final double carbs = rawCarbs.clamp(0.0, 500.0);
+            final double insulin =
+                (globalIcr > 0 ? (carbs / globalIcr) : 0.0).clamp(0.0, 100.0);
 
             setState(() {
               globalDiary.insert(0, {
@@ -688,6 +690,10 @@ class DiaryDetailScreen extends StatefulWidget {
 
 class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
   late TextEditingController tCtrl, cCtrl, iCtrl, hCtrl;
+  String? _timeError;
+  String? _titleError;
+  String? _carbsError;
+  String? _insulinError;
 
   List<String> get _availableTags => [
         tr('🏋️ Pós-Treino', '🏋️ Post-Workout'),
@@ -707,6 +713,19 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
     hCtrl = TextEditingController(text: item['time']);
     _selectedTags =
         item['tags'] != null ? List<String>.from(item['tags']) : [];
+
+    hCtrl.addListener(() {
+      if (_timeError != null) setState(() => _timeError = null);
+    });
+    tCtrl.addListener(() {
+      if (_titleError != null) setState(() => _titleError = null);
+    });
+    cCtrl.addListener(() {
+      if (_carbsError != null) setState(() => _carbsError = null);
+    });
+    iCtrl.addListener(() {
+      if (_insulinError != null) setState(() => _insulinError = null);
+    });
   }
 
   @override
@@ -716,6 +735,83 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
     iCtrl.dispose();
     hCtrl.dispose();
     super.dispose();
+  }
+
+  String? _validateTime(String raw) {
+    final trimmed = raw.trim();
+    final match = RegExp(r'^([01]?\d|2[0-3]):([0-5]\d)$').firstMatch(trimmed);
+    if (match == null) {
+      return tr('Usa o formato HH:MM (ex.: 13:30).',
+          'Use HH:MM format (e.g. 13:30).');
+    }
+    return null;
+  }
+
+  void _saveEdits() {
+    final String? timeErr = _validateTime(hCtrl.text);
+    final String? titleErr = tCtrl.text.trim().isEmpty
+        ? tr('Introduz uma descrição.', 'Enter a description.')
+        : null;
+    final String? carbsErr = validateCarbs(cCtrl.text, allowZero: true);
+    final String? insulinErr = validateInsulin(iCtrl.text, allowZero: true);
+
+    final double safeCarbs = parseSafeDouble(cCtrl.text) ?? 0.0;
+    final double safeInsulin = parseSafeDouble(iCtrl.text) ?? 0.0;
+
+    String? combinedZeroErr = carbsErr;
+    if (carbsErr == null &&
+        insulinErr == null &&
+        safeCarbs <= 0 &&
+        safeInsulin <= 0) {
+      combinedZeroErr = tr(
+        'Os hidratos ou a insulina devem ser superiores a 0.',
+        'Carbs or insulin must be greater than 0.',
+      );
+    }
+
+    if (timeErr != null ||
+        titleErr != null ||
+        combinedZeroErr != null ||
+        insulinErr != null) {
+      setState(() {
+        _timeError = timeErr;
+        _titleError = titleErr;
+        _carbsError = combinedZeroErr;
+        _insulinError = insulinErr;
+      });
+      HapticFeedback.heavyImpact();
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            '⚠️ ${timeErr ?? titleErr ?? combinedZeroErr ?? insulinErr}',
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold),
+          ),
+          backgroundColor: const Color(0xFFF43F5E),
+        ),
+      );
+      return;
+    }
+
+    final parts = hCtrl.text.trim().split(':');
+    final formattedTime =
+        '${parts[0].padLeft(2, '0')}:${parts[1].padLeft(2, '0')}';
+
+    globalDiary[widget.itemIndex]['time'] = formattedTime;
+    globalDiary[widget.itemIndex]['title'] = tCtrl.text.trim();
+    globalDiary[widget.itemIndex]['carbs'] = safeCarbs;
+    globalDiary[widget.itemIndex]['insulin'] = safeInsulin;
+    globalDiary[widget.itemIndex]['tags'] = List<String>.from(_selectedTags);
+    saveData();
+
+    HapticFeedback.mediumImpact();
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(tr('✅ Atualizado!', '✅ Updated!'),
+            style: const TextStyle(
+                color: Colors.black, fontWeight: FontWeight.bold)),
+        backgroundColor:
+            isHighContrast ? const Color(0xFFFFD600) : Colors.white));
+    Navigator.of(context).pop();
   }
 
   void _deleteRecord() {
@@ -774,9 +870,17 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
                 ]));
   }
 
-  InputDecoration _customInputDeco(String label, String suffix) {
+  InputDecoration _customInputDeco(String label, String suffix,
+      {String? errorText}) {
+    final Color errColor =
+        isHighContrast ? const Color(0xFFFFD600) : const Color(0xFFF43F5E);
     return InputDecoration(
+      counterText: '',
       labelText: label,
+      errorText: errorText,
+      errorMaxLines: 2,
+      errorStyle: TextStyle(
+          color: errColor, fontSize: 12, fontWeight: FontWeight.w600),
       labelStyle: TextStyle(
           color: isHighContrast ? Colors.white : Colors.white54, fontSize: 14),
       suffixText: suffix,
@@ -796,6 +900,12 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
           borderSide: BorderSide(
               color: isHighContrast ? const Color(0xFFFFD600) : Colors.white,
               width: 2)),
+      errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: errColor, width: 1.5)),
+      focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(8),
+          borderSide: BorderSide(color: errColor, width: 2)),
     );
   }
 
@@ -806,6 +916,11 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
 
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
     final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+
+    final List<TextInputFormatter> numericFormatters = [
+      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+      LengthLimitingTextInputFormatter(6),
+    ];
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -875,29 +990,46 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
                     children: [
                       TextField(
                           controller: hCtrl,
+                          maxLength: 5,
+                          inputFormatters: [
+                            FilteringTextInputFormatter.allow(RegExp(r'[0-9:]')),
+                          ],
                           style: const TextStyle(color: Colors.white),
-                          decoration:
-                              _customInputDeco(tr('🕐 Hora', '🕐 Time'), '')),
+                          decoration: _customInputDeco(
+                              tr('🕐 Hora (HH:MM)', '🕐 Time (HH:MM)'), '',
+                              errorText: _timeError)),
                       const SizedBox(height: 16),
                       TextField(
                           controller: tCtrl,
+                          maxLength: 60,
                           style: const TextStyle(color: Colors.white),
                           decoration: _customInputDeco(
-                              tr('📝 Descrição', '📝 Description'), '')),
+                              tr('📝 Descrição', '📝 Description'), '',
+                              errorText: _titleError)),
                       const SizedBox(height: 16),
                       TextField(
                           controller: cCtrl,
-                          keyboardType: TextInputType.number,
+                          inputFormatters: numericFormatters,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
                           style: const TextStyle(color: Colors.white),
                           decoration: _customInputDeco(
-                              tr('🍞 Hidratos', '🍞 Carbs'), 'g')),
+                              tr('🍞 Hidratos (máx. 500)',
+                                  '🍞 Carbs (max 500)'),
+                              'g',
+                              errorText: _carbsError)),
                       const SizedBox(height: 16),
                       TextField(
                           controller: iCtrl,
-                          keyboardType: TextInputType.number,
+                          inputFormatters: numericFormatters,
+                          keyboardType: const TextInputType.numberWithOptions(
+                              decimal: true),
                           style: const TextStyle(color: Colors.white),
                           decoration: _customInputDeco(
-                              tr('💉 Insulina', '💉 Insulin'), 'U')),
+                              tr('💉 Insulina (máx. 100)',
+                                  '💉 Insulin (max 100)'),
+                              'U',
+                              errorText: _insulinError)),
                       const SizedBox(height: 24),
                       Text(tr('Etiquetas', 'Tags'),
                           style: TextStyle(
@@ -953,27 +1085,7 @@ class _DiaryDetailScreenState extends State<DiaryDetailScreen> {
                       ),
                       const SizedBox(height: 32),
                       ElevatedButton(
-                          onPressed: () {
-                            globalDiary[widget.itemIndex]['time'] = hCtrl.text;
-                            globalDiary[widget.itemIndex]['title'] = tCtrl.text;
-                            globalDiary[widget.itemIndex]['carbs'] =
-                                double.tryParse(cCtrl.text) ?? 0.0;
-                            globalDiary[widget.itemIndex]['insulin'] =
-                                double.tryParse(iCtrl.text) ?? 0.0;
-                            globalDiary[widget.itemIndex]['tags'] =
-                                List<String>.from(_selectedTags);
-                            saveData();
-                            ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-                                content: Text(
-                                    tr('✅ Atualizado!', '✅ Updated!'),
-                                    style: const TextStyle(
-                                        color: Colors.black,
-                                        fontWeight: FontWeight.bold)),
-                                backgroundColor: isHighContrast
-                                    ? const Color(0xFFFFD600)
-                                    : Colors.white));
-                            Navigator.of(context).pop();
-                          },
+                          onPressed: _saveEdits,
                           style: ElevatedButton.styleFrom(
                               padding: const EdgeInsets.symmetric(vertical: 16),
                               backgroundColor: isHighContrast
