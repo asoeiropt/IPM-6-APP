@@ -438,6 +438,13 @@ class _LoginScreenState extends State<LoginScreen> {
 
   bool _obscurePassword = true;
   bool _isLoading = false;
+  late bool _doctorMode;
+
+  @override
+  void initState() {
+    super.initState();
+    _doctorMode = widget.isDoctorPortal || isDoctorWebRoute();
+  }
 
   @override
   void dispose() {
@@ -546,12 +553,18 @@ class _LoginScreenState extends State<LoginScreen> {
       prefixIcon: Icon(icon, color: textMuted, size: 20),
       suffixIcon: suffixIcon,
       filled: true,
-      fillColor: cardColor,
+      fillColor: kIsWeb ? bgColor : cardColor,
       contentPadding: const EdgeInsets.symmetric(vertical: 20),
       border: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: kIsWeb
+              ? BorderSide(color: Colors.white.withOpacity(0.08))
+              : BorderSide.none),
       enabledBorder: OutlineInputBorder(
-          borderRadius: BorderRadius.circular(16), borderSide: BorderSide.none),
+          borderRadius: BorderRadius.circular(16),
+          borderSide: kIsWeb
+              ? BorderSide(color: Colors.white.withOpacity(0.08))
+              : BorderSide.none),
       focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(16),
           borderSide: const BorderSide(color: Color(0xFF3B82F6), width: 1.5)),
@@ -601,7 +614,7 @@ class _LoginScreenState extends State<LoginScreen> {
     setState(() => _isLoading = true);
 
     try {
-      // 1. CONTAS DE DEMONSTRAÇÃO PRÉ-DEFINIDAS (com leitura do Firestore se editadas)
+      // 1. CONTAS DE DEMONSTRAÇÃO PRÉ-DEFINIDAS
       if ((email == 'joana@smartglyco.pt' || email == 'medica') &&
           password == '1234') {
         isFirstTime = false;
@@ -626,6 +639,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if ((email == 'joao@smartglyco.pt' || email == 'joao') &&
           password == '1234') {
+        if (_doctorMode) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFFF43F5E),
+              content: Text(tr(
+                'Acesso restrito a profissionais de saúde. Muda para o modo Paciente ou usa joana@smartglyco.pt.',
+                'Restricted to healthcare professionals. Switch to Patient mode or use joana@smartglyco.pt.',
+              )),
+            ),
+          );
+          return;
+        }
         isFirstTime = false;
         isLoggedIn = true;
         currentUserId = 'paciente_joao';
@@ -648,6 +674,19 @@ class _LoginScreenState extends State<LoginScreen> {
 
       if ((email == 'maria@smartglyco.pt' || email == 'maria') &&
           password == '1234') {
+        if (_doctorMode) {
+          if (!mounted) return;
+          ScaffoldMessenger.of(context).showSnackBar(
+            SnackBar(
+              backgroundColor: const Color(0xFFF43F5E),
+              content: Text(tr(
+                'Acesso restrito a profissionais de saúde. Muda para o modo Paciente ou usa joana@smartglyco.pt.',
+                'Restricted to healthcare professionals. Switch to Patient mode or use joana@smartglyco.pt.',
+              )),
+            ),
+          );
+          return;
+        }
         isFirstTime = false;
         isLoggedIn = true;
         currentUserId = 'paciente_maria';
@@ -681,6 +720,21 @@ class _LoginScreenState extends State<LoginScreen> {
         final savedPass = (userData['password'] ?? '').toString();
 
         if (savedPass == password) {
+          final bool isDoctor = (userData['role'] ?? 'patient') == 'doctor';
+          if (_doctorMode && !isDoctor) {
+            if (!mounted) return;
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                backgroundColor: const Color(0xFFF43F5E),
+                content: Text(tr(
+                  'Esta conta pertence a um paciente. Muda para o separador Paciente para entrar.',
+                  'This account belongs to a patient. Switch to the Patient tab to sign in.',
+                )),
+              ),
+            );
+            return;
+          }
+
           isFirstTime = false;
           isLoggedIn = true;
           currentUserId = userDoc.id;
@@ -703,7 +757,6 @@ class _LoginScreenState extends State<LoginScreen> {
               .catchError((e) => debugPrint("FCM Error: $e"));
 
           if (!mounted) return;
-          final bool isDoctor = (userData['role'] ?? 'patient') == 'doctor';
           Navigator.of(context).pushReplacement(MaterialPageRoute(
               builder: (_) => isDoctor
                   ? const DoctorDashboard()
@@ -737,165 +790,298 @@ class _LoginScreenState extends State<LoginScreen> {
     }
   }
 
+  Widget _buildPortalModeTab(String label, bool targetDoctorMode) {
+    final bool selected = _doctorMode == targetDoctorMode;
+    return Expanded(
+      child: GestureDetector(
+        onTap: () {
+          HapticFeedback.selectionClick();
+          setState(() => _doctorMode = targetDoctorMode);
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 10),
+          decoration: BoxDecoration(
+            color: selected ? const Color(0xFF3B82F6) : Colors.transparent,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Center(
+            child: Text(
+              label,
+              style: TextStyle(
+                color: selected ? Colors.white : textMuted,
+                fontSize: 13,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
+    final Widget formColumn = Column(
+      mainAxisAlignment: MainAxisAlignment.center,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Row(
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          children: [
+            if (_doctorMode)
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF2DD4BF).withOpacity(0.14),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                      color: const Color(0xFF2DD4BF).withOpacity(0.35)),
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(Icons.medical_services_outlined,
+                        color: Color(0xFF2DD4BF), size: 15),
+                    const SizedBox(width: 6),
+                    Text(
+                      tr('Portal Clínico', 'Clinical Portal'),
+                      style: const TextStyle(
+                        color: Color(0xFF2DD4BF),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else
+              const SizedBox.shrink(),
+            _buildLanguagePillButton(() => setState(() {})),
+          ],
+        ),
+        if (kIsWeb) ...[
+          const SizedBox(height: 20),
+          Container(
+            padding: const EdgeInsets.all(4),
+            decoration: BoxDecoration(
+              color: bgColor,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: Colors.white.withOpacity(0.08)),
+            ),
+            child: Row(
+              children: [
+                _buildPortalModeTab(
+                    tr('🩺 Portal Médico', '🩺 Doctor Portal'), true),
+                _buildPortalModeTab(
+                    tr('👤 Área Paciente', '👤 Patient Area'), false),
+              ],
+            ),
+          ),
+        ],
+        const SizedBox(height: 20),
+        Align(
+          alignment: Alignment.center,
+          child: Container(
+            width: 92,
+            height: 92,
+            decoration: BoxDecoration(
+              color: kIsWeb ? bgColor : cardColor,
+              shape: BoxShape.circle,
+              border: Border.all(color: Colors.white.withOpacity(0.08)),
+            ),
+            child: Icon(
+              _doctorMode ? Icons.local_hospital_rounded : Icons.monitor_heart,
+              size: 40,
+              color: _doctorMode
+                  ? const Color(0xFF2DD4BF)
+                  : const Color(0xFF3B82F6),
+            ),
+          ),
+        ),
+        const SizedBox(height: 24),
+        Text(
+            _doctorMode
+                ? tr('Acesso Clínico Web', 'Clinical Web Access')
+                : tr('Bem-vindo de Volta', 'Welcome Back'),
+            textAlign: TextAlign.center,
+            style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.bold,
+                color: Colors.white)),
+        if (_doctorMode) ...[
+          const SizedBox(height: 8),
+          Text(
+            tr(
+              'Monitoriza glicemias, alertas SOS e consultas dos teus pacientes.',
+              'Monitor patient glucose trends, SOS alerts, and visits.',
+            ),
+            textAlign: TextAlign.center,
+            style: const TextStyle(color: textMuted, fontSize: 13),
+          ),
+        ],
+        const SizedBox(height: 32),
+        TextField(
+            controller: _emailController,
+            autofocus: true,
+            focusNode: _emailFocus,
+            keyboardType: TextInputType.emailAddress,
+            textInputAction: TextInputAction.next,
+            onSubmitted: (_) => _passFocus.requestFocus(),
+            style: const TextStyle(color: Colors.white),
+            decoration: _customInputDeco(
+                _doctorMode
+                    ? tr('Email Institucional (ex.: joana@smartglyco.pt)',
+                        'Clinical Email (e.g. joana@smartglyco.pt)')
+                    : tr('Email', 'Email'),
+                Icons.mail_outline)),
+        const SizedBox(height: 16),
+        TextField(
+            controller: _passwordController,
+            focusNode: _passFocus,
+            obscureText: _obscurePassword,
+            textInputAction: TextInputAction.done,
+            onSubmitted: (_) => _handleLogin(),
+            style: const TextStyle(color: Colors.white),
+            decoration: _customInputDeco(
+              tr('Palavra-passe', 'Password'),
+              Icons.lock_outline,
+              suffixIcon: IconButton(
+                icon: Icon(
+                  _obscurePassword
+                      ? Icons.visibility_off_outlined
+                      : Icons.visibility_outlined,
+                  color: textMuted,
+                  size: 20,
+                ),
+                onPressed: () {
+                  setState(() => _obscurePassword = !_obscurePassword);
+                },
+              ),
+            )),
+        const SizedBox(height: 28),
+        GestureDetector(
+          onTap: _isLoading ? null : _handleLogin,
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(vertical: 18),
+            decoration: BoxDecoration(
+              gradient: neonGradient,
+              borderRadius: BorderRadius.circular(24),
+              boxShadow: [
+                BoxShadow(
+                    color: const Color(0xFF3B82F6).withOpacity(0.3),
+                    blurRadius: 12,
+                    offset: const Offset(0, 4)),
+              ],
+            ),
+            child: Center(
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 20,
+                      height: 20,
+                      child: CircularProgressIndicator(
+                          color: Colors.white, strokeWidth: 2),
+                    )
+                  : Text(
+                      _doctorMode
+                          ? tr('Entrar no Painel Médico',
+                              'Enter Doctor Dashboard')
+                          : tr('Entrar', 'Sign In'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+            ),
+          ),
+        ),
+        if (!_doctorMode) ...[
+          const SizedBox(height: 16),
+          GestureDetector(
+            onTap: () => _showMockGoogleSignIn(context),
+            child: Container(
+              width: double.infinity,
+              padding: const EdgeInsets.symmetric(vertical: 18),
+              decoration: BoxDecoration(
+                color: cardColor,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(color: Colors.white.withOpacity(0.05)),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const Icon(Icons.g_mobiledata,
+                      size: 26, color: Colors.white),
+                  const SizedBox(width: 8),
+                  Text(tr('Entrar com o Google', 'Sign in with Google'),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold)),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 28),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Text(tr('Não tens conta? ', "Don't have an account? "),
+                  style: const TextStyle(color: textMuted, fontSize: 14)),
+              GestureDetector(
+                onTap: () async {
+                  HapticFeedback.lightImpact();
+                  await Navigator.of(context).push(MaterialPageRoute(
+                      builder: (_) => const SignUpScreen()));
+                  if (mounted) setState(() {});
+                },
+                child: Text(tr('Criar Conta', 'Sign Up'),
+                    style: const TextStyle(
+                        color: Color(0xFF3B82F6),
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold)),
+              ),
+            ],
+          ),
+        ],
+      ],
+    );
+
     return GestureDetector(
       onTap: () => FocusScope.of(context).unfocus(),
       behavior: HitTestBehavior.opaque,
       child: Scaffold(
         backgroundColor: bgColor,
         body: SafeArea(
-          child: SingleChildScrollView(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 32.0, vertical: 24.0),
-            child: Column(
-              mainAxisAlignment: MainAxisAlignment.center,
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Align(
-                  alignment: Alignment.centerRight,
-                  child: _buildLanguagePillButton(() => setState(() {})),
-                ),
-                const SizedBox(height: 16),
-                Align(
-                  alignment: Alignment.center,
-                  child: Container(
-                    width: 100,
-                    height: 100,
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      shape: BoxShape.circle,
-                      border:
-                          Border.all(color: Colors.white.withOpacity(0.05)),
-                    ),
-                    child: const Icon(Icons.monitor_heart,
-                        size: 40, color: Color(0xFF3B82F6)),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                Text(tr('Bem-vindo de Volta', 'Welcome Back'),
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(
-                        fontSize: 28,
-                        fontWeight: FontWeight.bold,
-                        color: Colors.white)),
-                const SizedBox(height: 40),
-                TextField(
-                    controller: _emailController,
-                    autofocus: true,
-                    focusNode: _emailFocus,
-                    keyboardType: TextInputType.emailAddress,
-                    textInputAction: TextInputAction.next,
-                    onSubmitted: (_) => _passFocus.requestFocus(),
-                    style: const TextStyle(color: Colors.white),
-                    decoration: _customInputDeco(
-                        tr('Email', 'Email'), Icons.mail_outline)),
-                const SizedBox(height: 16),
-                TextField(
-                    controller: _passwordController,
-                    focusNode: _passFocus,
-                    obscureText: _obscurePassword,
-                    textInputAction: TextInputAction.done,
-                    onSubmitted: (_) => _handleLogin(),
-                    style: const TextStyle(color: Colors.white),
-                    decoration: _customInputDeco(
-                      tr('Palavra-passe', 'Password'),
-                      Icons.lock_outline,
-                      suffixIcon: IconButton(
-                        icon: Icon(
-                          _obscurePassword
-                              ? Icons.visibility_off_outlined
-                              : Icons.visibility_outlined,
-                          color: textMuted,
-                          size: 20,
+          child: Center(
+            child: SingleChildScrollView(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 24.0, vertical: 24.0),
+              child: kIsWeb
+                  ? ConstrainedBox(
+                      constraints: const BoxConstraints(maxWidth: 460),
+                      child: Container(
+                        padding: const EdgeInsets.all(36),
+                        decoration: BoxDecoration(
+                          color: cardColor,
+                          borderRadius: BorderRadius.circular(28),
+                          border:
+                              Border.all(color: Colors.white.withOpacity(0.08)),
+                          boxShadow: [
+                            BoxShadow(
+                              color: Colors.black.withOpacity(0.45),
+                              blurRadius: 32,
+                              offset: const Offset(0, 16),
+                            ),
+                          ],
                         ),
-                        onPressed: () {
-                          setState(() => _obscurePassword = !_obscurePassword);
-                        },
+                        child: formColumn,
                       ),
-                    )),
-                const SizedBox(height: 32),
-                GestureDetector(
-                  onTap: _isLoading ? null : _handleLogin,
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    decoration: BoxDecoration(
-                      gradient: neonGradient,
-                      borderRadius: BorderRadius.circular(24),
-                      boxShadow: [
-                        BoxShadow(
-                            color: const Color(0xFF3B82F6).withOpacity(0.3),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4)),
-                      ],
+                    )
+                  : Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 8.0),
+                      child: formColumn,
                     ),
-                    child: Center(
-                      child: _isLoading
-                          ? const SizedBox(
-                              width: 20,
-                              height: 20,
-                              child: CircularProgressIndicator(
-                                  color: Colors.white, strokeWidth: 2),
-                            )
-                          : Text(tr('Entrar', 'Sign In'),
-                              style: const TextStyle(
-                                  color: Colors.white,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold)),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 16),
-                GestureDetector(
-                  onTap: () => _showMockGoogleSignIn(context),
-                  child: Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(vertical: 18),
-                    decoration: BoxDecoration(
-                      color: cardColor,
-                      borderRadius: BorderRadius.circular(24),
-                      border:
-                          Border.all(color: Colors.white.withOpacity(0.05)),
-                    ),
-                    child: Row(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.g_mobiledata,
-                            size: 26, color: Colors.white),
-                        const SizedBox(width: 8),
-                        Text(tr('Entrar com o Google', 'Sign in with Google'),
-                            style: const TextStyle(
-                                color: Colors.white,
-                                fontSize: 15,
-                                fontWeight: FontWeight.bold)),
-                      ],
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 32),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                        tr('Não tens conta? ', "Don't have an account? "),
-                        style: const TextStyle(color: textMuted, fontSize: 14)),
-                    GestureDetector(
-                      onTap: () async {
-                        HapticFeedback.lightImpact();
-                        await Navigator.of(context).push(MaterialPageRoute(
-                            builder: (_) => const SignUpScreen()));
-                        if (mounted) setState(() {});
-                      },
-                      child: Text(tr('Criar Conta', 'Sign Up'),
-                          style: const TextStyle(
-                              color: Color(0xFF3B82F6),
-                              fontSize: 14,
-                              fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ],
             ),
           ),
         ),
