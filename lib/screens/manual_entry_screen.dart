@@ -45,7 +45,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     _entryType = widget.initialType;
 
     cCtrl.addListener(() {
-      if (!_isLoadingBarcode) {
+      if (!_isLoadingBarcode && _entryType == 'meal') {
         _recalculateInsulinWithTags();
       }
     });
@@ -75,6 +75,8 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   }
 
   void _recalculateInsulinWithTags() {
+    if (_entryType != 'meal') return;
+
     final double carbs = _parsePositive(cCtrl.text);
     if (carbs <= 0) {
       if (iCtrl.text.isNotEmpty) {
@@ -362,9 +364,14 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   }
 
   InputDecoration _customInputDeco(String label, String suffix, Color cardColor,
-      Color borderColor, Color mainTextColor) {
+      Color borderColor, Color mainTextColor,
+      {String? helper}) {
     return InputDecoration(
       labelText: label,
+      helperText: helper,
+      helperStyle: TextStyle(
+          color: isHighContrast ? Colors.white70 : Colors.white38,
+          fontSize: 12),
       labelStyle: TextStyle(
           color: isHighContrast ? Colors.white : Colors.white54, fontSize: 14),
       suffixText: suffix,
@@ -396,6 +403,7 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     final borderColor = isHighContrast
         ? const Color(0xFFFFD600)
         : Colors.white.withOpacity(0.05);
+    final bool isMeal = _entryType == 'meal';
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -457,37 +465,88 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 ],
               ),
             ),
-            const SizedBox(height: 24),
+            const SizedBox(height: 12),
+            // Cartão explicativo contextual entre Refeição e Correção
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+              decoration: BoxDecoration(
+                color: isHighContrast
+                    ? Colors.black
+                    : const Color(0xFF3B82F6).withOpacity(0.10),
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                    color: isHighContrast
+                        ? const Color(0xFFFFD600)
+                        : const Color(0xFF3B82F6).withOpacity(0.35)),
+              ),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(Icons.info_outline,
+                      size: 18,
+                      color: isHighContrast
+                          ? const Color(0xFFFFD600)
+                          : const Color(0xFF60A5FA)),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Text(
+                      isMeal
+                          ? tr(
+                              'Modo Refeição: introduz os hidratos ingeridos (ou lê o código de barras) para calcular automaticamente o bólus segundo o teu rácio (1U : ${globalIcr.toStringAsFixed(0)}g).',
+                              'Meal Mode: enter ingested carbs (or scan a barcode) to automatically calculate the bolus from your ratio (1U : ${globalIcr.toStringAsFixed(0)}g).',
+                            )
+                          : tr(
+                              'Modo Correção: usa para registar hidratos rápidos numa hipoglicemia (0 U insulina) ou um bólus corretivo isolado para baixar hiperglicemia.',
+                              'Correction Mode: use to log fast-acting carbs for hypoglycemia (0 U insulin) or a standalone corrective bolus for high glucose.',
+                            ),
+                      style: TextStyle(
+                        color: isHighContrast ? Colors.white : Colors.white70,
+                        fontSize: 12,
+                        height: 1.35,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 20),
             TextField(
               controller: tCtrl,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                labelText: tr('Nome da Refeição / Descrição',
-                    'Meal Name / Description'),
+                labelText: isMeal
+                    ? tr('Nome da Refeição / Descrição',
+                        'Meal Name / Description')
+                    : tr('Motivo da Correção', 'Correction Reason'),
                 labelStyle: TextStyle(
                     color: isHighContrast ? Colors.white : Colors.white54,
                     fontSize: 14),
-                hintText: tr('Ex.: Almoço, Bife com Arroz...',
-                    'E.g. Lunch, Steak & Rice...'),
+                hintText: isMeal
+                    ? tr('Ex.: Almoço, Bife com Arroz...',
+                        'E.g. Lunch, Steak & Rice...')
+                    : tr('Ex.: Sumo 15g (hipo) ou Correção pós-treino',
+                        'E.g. 15g Juice (low) or High glucose correction'),
                 hintStyle: TextStyle(
                     color: isHighContrast ? Colors.white54 : Colors.white38),
-                suffixIcon: IconButton(
-                  tooltip: tr('Ler código de barras', 'Scan barcode'),
-                  icon: _isLoadingBarcode
-                      ? SizedBox(
-                          width: 16,
-                          height: 16,
-                          child: CircularProgressIndicator(
-                              strokeWidth: 2,
-                              color: isHighContrast
-                                  ? const Color(0xFFFFD600)
-                                  : Colors.white54))
-                      : Icon(Icons.qr_code_scanner,
-                          color: isHighContrast
-                              ? const Color(0xFFFFD600)
-                              : const Color(0xFF3B82F6)),
-                  onPressed: _isLoadingBarcode ? null : _scanBarcode,
-                ),
+                suffixIcon: isMeal
+                    ? IconButton(
+                        tooltip: tr('Ler código de barras', 'Scan barcode'),
+                        icon: _isLoadingBarcode
+                            ? SizedBox(
+                                width: 16,
+                                height: 16,
+                                child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: isHighContrast
+                                        ? const Color(0xFFFFD600)
+                                        : Colors.white54))
+                            : Icon(Icons.qr_code_scanner,
+                                color: isHighContrast
+                                    ? const Color(0xFFFFD600)
+                                    : const Color(0xFF3B82F6)),
+                        onPressed: _isLoadingBarcode ? null : _scanBarcode,
+                      )
+                    : null,
                 filled: true,
                 fillColor: cardColor,
                 enabledBorder: OutlineInputBorder(
@@ -511,16 +570,39 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(color: Colors.white),
-                decoration: _customInputDeco(tr('Hidratos', 'Carbs'), 'g',
-                    cardColor, borderColor, mainTextColor)),
+                decoration: _customInputDeco(
+                  isMeal
+                      ? tr('Hidratos da Refeição', 'Meal Carbs')
+                      : tr('Hidratos de Resgate (opcional)',
+                          'Rescue Carbs (optional)'),
+                  'g',
+                  cardColor,
+                  borderColor,
+                  mainTextColor,
+                  helper: isMeal
+                      ? null
+                      : tr('Preenche apenas se tomaste hidratos para subir a glicemia.',
+                          'Fill only if you took carbs to treat low blood sugar.'),
+                )),
             const SizedBox(height: 16),
             TextField(
                 controller: iCtrl,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(color: Colors.white),
-                decoration: _customInputDeco(tr('Insulina', 'Insulin'), 'U',
-                    cardColor, borderColor, mainTextColor)),
+                decoration: _customInputDeco(
+                  isMeal
+                      ? tr('Insulina Sugerida', 'Suggested Insulin')
+                      : tr('Insulina de Correção', 'Correction Insulin'),
+                  'U',
+                  cardColor,
+                  borderColor,
+                  mainTextColor,
+                  helper: isMeal
+                      ? null
+                      : tr('Deixa a 0 U se for apenas ingestão de hidratos.',
+                          'Leave at 0 U if only treating hypoglycemia with carbs.'),
+                )),
             const SizedBox(height: 24),
             Text(tr('Etiquetas', 'Tags'),
                 style: TextStyle(
@@ -631,7 +713,15 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
       child: GestureDetector(
         onTap: () {
           HapticFeedback.selectionClick();
-          setState(() => _entryType = typeValue);
+          setState(() {
+            _entryType = typeValue;
+            if (_entryType == 'correction') {
+              cCtrl.clear();
+              iCtrl.clear();
+            } else {
+              _recalculateInsulinWithTags();
+            }
+          });
         },
         child: Container(
           padding: const EdgeInsets.symmetric(vertical: 12),
