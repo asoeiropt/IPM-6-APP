@@ -298,10 +298,10 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
                         'Your smart assistant for Type 1\ndiabetes management.')),
                 _buildPage(
                     Icons.camera_alt_outlined,
-                    tr('Cálculo por IA', 'AI Calculation'),
+                    tr('Estimativa por IA', 'AI Estimation'),
                     tr(
-                        'Fotografa a tua refeição e a nossa IA\nsugere a dose exata de insulina.',
-                        'Take a picture of your meal and our AI will\nsuggest the exact insulin dose.')),
+                        'Fotografa a tua refeição e a nossa IA\nestima os hidratos e sugere uma dose de insulina.',
+                        'Take a picture of your meal and our AI will\nestimate carbs and suggest an insulin dose.')),
                 _buildPage(
                     Icons.notifications_active_outlined,
                     tr('Prevenção de Crises', 'Crisis Prevention'),
