@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -174,177 +175,193 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               ? _buildSeriesForRange(firestorePoints)
               : displaySeries;
 
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: borderColor),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+          final chartCard = Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                        Text(
+                          tr('Monitorização Contínua (CGM)',
+                              'Continuous Glucose (CGM)'),
+                          style: TextStyle(color: subTextColor, fontSize: 13),
+                        ),
+                        const SizedBox(height: 4),
+                        Row(
+                          crossAxisAlignment: CrossAxisAlignment.baseline,
+                          textBaseline: TextBaseline.alphabetic,
                           children: [
                             Text(
-                              tr('Monitorização Contínua (CGM)',
-                                  'Continuous Glucose (CGM)'),
-                              style:
-                                  TextStyle(color: subTextColor, fontSize: 13),
+                              '$lastGlucose mg/dL',
+                              style: TextStyle(
+                                color: mainTextColor,
+                                fontSize: 28,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
-                            const SizedBox(height: 4),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.baseline,
-                              textBaseline: TextBaseline.alphabetic,
-                              children: [
-                                Text(
-                                  '$lastGlucose mg/dL',
-                                  style: TextStyle(
-                                    color: mainTextColor,
-                                    fontSize: 28,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Text(
-                                  '${trendInfo.symbol} ${trendInfo.localizedLabel()}',
-                                  style: TextStyle(
-                                    color: accent,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.bold,
-                                  ),
-                                ),
-                              ],
+                            const SizedBox(width: 10),
+                            Text(
+                              '${trendInfo.symbol} ${trendInfo.localizedLabel()}',
+                              style: TextStyle(
+                                color: accent,
+                                fontSize: 14,
+                                fontWeight: FontWeight.bold,
+                              ),
                             ),
                           ],
                         ),
-                        _buildRangeSelector(
-                            accent, mainTextColor, subTextColor),
                       ],
                     ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      height: 230,
-                      width: double.infinity,
-                      child: CustomPaint(
-                        painter: _GlucoseLineChartPainter(
-                          values: chartValues,
-                          lineColor: accent,
-                          gridColor: Colors.white12,
-                          labelColor: subTextColor,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(height: 12),
-                    Row(
-                      children: [
-                        Container(
-                          width: 12,
-                          height: 12,
-                          decoration: BoxDecoration(
-                            color: accent.withOpacity(0.18),
-                            borderRadius: BorderRadius.circular(3),
-                            border: Border.all(color: accent.withOpacity(0.5)),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        Text(
-                          tr('Faixa Alvo: 70 – 180 mg/dL',
-                              'Target Range: 70 – 180 mg/dL'),
-                          style: TextStyle(color: subTextColor, fontSize: 12),
-                        ),
-                      ],
-                    ),
+                    _buildRangeSelector(accent, mainTextColor, subTextColor),
                   ],
                 ),
-              ),
-              const SizedBox(height: 16),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(color: borderColor),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 230,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _GlucoseLineChartPainter(
+                      values: chartValues,
+                      lineColor: accent,
+                      gridColor: Colors.white12,
+                      labelColor: subTextColor,
+                    ),
+                  ),
                 ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: 12),
+                Row(
                   children: [
-                    Text(
-                      tr('Resumo Clínico & Consulta',
-                          'Clinical Summary & Appointment'),
-                      style: TextStyle(
-                        color: mainTextColor,
-                        fontSize: 17,
-                        fontWeight: FontWeight.bold,
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(color: accent.withOpacity(0.5)),
                       ),
                     ),
-                    const SizedBox(height: 14),
-                    Row(
-                      children: [
-                        Expanded(
-                            child: _statBox('TIR', tir, accent, mainTextColor,
-                                subTextColor)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: _statBox(
-                                tr('Hipos', 'Hypos'),
-                                hypos,
-                                Colors.amberAccent,
-                                mainTextColor,
-                                subTextColor)),
-                        const SizedBox(width: 10),
-                        Expanded(
-                            child: _statBox(tr('Bólus ≥15U', 'Bolus ≥15U'),
-                                highBolus, accent, mainTextColor, subTextColor)),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
+                    const SizedBox(width: 8),
                     Text(
-                      '${tr('Consulta', 'Appointment')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')} • ${widget.appointmentData['date'] ?? ''} (${widget.appointmentData['time'] ?? ''})',
-                      style: TextStyle(color: mainTextColor, fontSize: 13.5),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      '${tr('Contexto', 'Context')}: $contextNote',
-                      style: TextStyle(color: subTextColor, fontSize: 13),
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          Navigator.pop(context);
-                          widget.onReschedulePressed();
-                        },
-                        icon: const Icon(Icons.calendar_month, size: 18),
-                        label: Text(
-                          tr('Remarcar Consulta', 'Reschedule Appointment'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isHighContrast
-                              ? const Color(0xFFFFD600)
-                              : const Color(0xFF3B82F6),
-                          foregroundColor:
-                              isHighContrast ? Colors.black : Colors.white,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                        ),
-                      ),
+                      tr('Faixa Alvo: 70 – 180 mg/dL',
+                          'Target Range: 70 – 180 mg/dL'),
+                      style: TextStyle(color: subTextColor, fontSize: 12),
                     ),
                   ],
                 ),
-              ),
-            ],
+              ],
+            ),
+          );
+
+          final clinicalCard = Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  tr('Resumo Clínico & Consulta',
+                      'Clinical Summary & Appointment'),
+                  style: TextStyle(
+                    color: mainTextColor,
+                    fontSize: 17,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+                const SizedBox(height: 14),
+                Row(
+                  children: [
+                    Expanded(
+                        child: _statBox(
+                            'TIR', tir, accent, mainTextColor, subTextColor)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: _statBox(tr('Hipos', 'Hypos'), hypos,
+                            Colors.amberAccent, mainTextColor, subTextColor)),
+                    const SizedBox(width: 10),
+                    Expanded(
+                        child: _statBox(tr('Bólus ≥15U', 'Bolus ≥15U'),
+                            highBolus, accent, mainTextColor, subTextColor)),
+                  ],
+                ),
+                const SizedBox(height: 16),
+                Text(
+                  '${tr('Consulta', 'Appointment')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')} • ${widget.appointmentData['date'] ?? ''} (${widget.appointmentData['time'] ?? ''})',
+                  style: TextStyle(color: mainTextColor, fontSize: 13.5),
+                ),
+                const SizedBox(height: 6),
+                Text(
+                  '${tr('Contexto', 'Context')}: $contextNote',
+                  style: TextStyle(color: subTextColor, fontSize: 13),
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  width: double.infinity,
+                  child: ElevatedButton.icon(
+                    onPressed: () {
+                      Navigator.pop(context);
+                      widget.onReschedulePressed();
+                    },
+                    icon: const Icon(Icons.calendar_month, size: 18),
+                    label: Text(
+                      tr('Remarcar Consulta', 'Reschedule Appointment'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: isHighContrast
+                          ? const Color(0xFFFFD600)
+                          : const Color(0xFF3B82F6),
+                      foregroundColor:
+                          isHighContrast ? Colors.black : Colors.white,
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                    ),
+                  ),
+                ),
+              ],
+            ),
+          );
+
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              if (kIsWeb && constraints.maxWidth >= 900) {
+                return Padding(
+                  padding: const EdgeInsets.all(28),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(flex: 7, child: chartCard),
+                      const SizedBox(width: 24),
+                      Expanded(flex: 5, child: clinicalCard),
+                    ],
+                  ),
+                );
+              }
+
+              return ListView(
+                padding: const EdgeInsets.all(16),
+                children: [
+                  chartCard,
+                  const SizedBox(height: 16),
+                  clinicalCard,
+                ],
+              );
+            },
           );
         },
       ),
