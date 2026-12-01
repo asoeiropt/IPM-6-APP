@@ -1,9 +1,14 @@
 import 'dart:math' as math;
+import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:intl/intl.dart';
+import 'package:top_snackbar_flutter/custom_snack_bar.dart';
+import 'package:top_snackbar_flutter/top_snack_bar.dart';
 import '../app_data.dart';
+import '../fcm_notification_service.dart';
 import 'doctor_chat_screen.dart';
 import 'doctor_dashboard.dart';
 
@@ -28,6 +33,17 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   String _selectedMainTime = '7d';
   String _selectedTrendTime = '7d';
 
+  late String _currentDate;
+  late String _currentTime;
+
+  final List<String> _availableSlots = [
+    "9:00 AM",
+    "9:30 AM",
+    "11:00 AM",
+    "2:30 PM",
+    "4:00 PM"
+  ];
+
   double minX = 0;
   double maxX = 6;
   double _baseMinX = 0;
@@ -35,6 +51,13 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   double _baseFocalX = 0;
 
   bool get _isZoomed => (minX > 0.05 || maxX < 5.95);
+
+  @override
+  void initState() {
+    super.initState();
+    _currentDate = (widget.appointmentData['date'] ?? '--').toString();
+    _currentTime = (widget.appointmentData['time'] ?? '--').toString();
+  }
 
   void _resetZoom() {
     HapticFeedback.selectionClick();
@@ -54,8 +77,11 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       (widget.appointmentData['patientName'] ?? tr('Paciente', 'Patient'))
           .toString();
 
-  String get _patientId =>
-      (widget.appointmentData['patientId'] ?? widget.docId).toString();
+  String get _patientId {
+    final raw = widget.appointmentData['patientId']?.toString() ?? '';
+    if (raw.isNotEmpty) return raw;
+    return _isMaria ? 'paciente_maria' : 'paciente_joao';
+  }
 
   String get _initials =>
       (widget.appointmentData['initials'] ?? 'P').toString();
@@ -64,6 +90,449 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
 
   Color get _clinicalAccent =>
       isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
+
+  String _formatWeekday(DateTime date) {
+    if (!isPortuguese) return DateFormat('EEEE').format(date);
+    switch (date.weekday) {
+      case 1:
+        return 'Segunda-feira';
+      case 2:
+        return 'Terça-feira';
+      case 3:
+        return 'Quarta-feira';
+      case 4:
+        return 'Quinta-feira';
+      case 5:
+        return 'Sexta-feira';
+      case 6:
+        return 'Sábado';
+      case 7:
+        return 'Domingo';
+      default:
+        return '';
+    }
+  }
+
+  String _formatShortDay(DateTime date) {
+    if (!isPortuguese) return DateFormat('E').format(date);
+    const days = ['Seg', 'Ter', 'Qua', 'Qui', 'Sex', 'Sáb', 'Dom'];
+    return days[date.weekday - 1];
+  }
+
+  void _showSuccessBanner(String message, {Color? bgColor}) {
+    if (!mounted) return;
+    showTopSnackBar(
+      Overlay.of(context),
+      CustomSnackBar.success(
+        message: message,
+        backgroundColor: isHighContrast
+            ? const Color(0xFFFFD600)
+            : (bgColor ?? const Color(0xFF00E676)),
+        textStyle: TextStyle(
+          color: isHighContrast ? Colors.black : Colors.white,
+          fontWeight: FontWeight.bold,
+          fontSize: 15,
+        ),
+        iconPositionLeft: 12,
+        iconPositionTop: -10,
+        iconRotationAngle: 0,
+        icon: Icon(
+          Icons.check_circle_outline,
+          color: isHighContrast
+              ? Colors.black.withOpacity(0.5)
+              : Colors.white.withOpacity(0.5),
+          size: 60,
+        ),
+        borderRadius: const BorderRadius.all(Radius.circular(20)),
+      ),
+      displayDuration: const Duration(seconds: 2),
+      reverseAnimationDuration: const Duration(milliseconds: 400),
+      animationDuration: const Duration(milliseconds: 600),
+    );
+  }
+
+  Future<void> _rescheduleDirectly({
+    required DateTime newDate,
+    required String newTime,
+  }) async {
+    final String formattedDate = DateFormat('dd/MM/yyyy').format(newDate);
+    final String weekdayStr = _formatWeekday(newDate);
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(widget.docId)
+          .set({
+        'patientId': _patientId,
+        'patientName': _patientName,
+        'date': formattedDate,
+        'time': newTime,
+        'updatedBy': 'Dra. Joana Sílvia',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      final String chatMsg = tr(
+        '📅 A Dra. Joana Sílvia remarcou a tua consulta para $weekdayStr ($formattedDate) às $newTime.',
+        '📅 Dra. Joana Sílvia rescheduled your appointment to $weekdayStr ($formattedDate) at $newTime.',
+      );
+
+      await FirebaseFirestore.instance.collection('chat_$_patientId').add({
+        'text': chatMsg,
+        'senderId': currentUserId.isNotEmpty ? currentUserId : 'medica_joana',
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      await FcmNotificationService.instance.sendPushToUser(
+        targetUserId: _patientId,
+        senderName: 'Dra. Joana Sílvia • ${tr('Consulta', 'Appointment')}',
+        messageText: chatMsg,
+      );
+
+      if (mounted) {
+        setState(() {
+          _currentDate = formattedDate;
+          _currentTime = newTime;
+        });
+        _showSuccessBanner(
+          tr(
+            'Consulta remarcada e paciente notificado!',
+            'Appointment rescheduled and patient notified!',
+          ),
+        );
+      }
+    } catch (e) {
+      debugPrint("Erro ao remarcar consulta: $e");
+    }
+  }
+
+  Future<void> _cancelAppointment() async {
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(widget.docId)
+          .delete();
+
+      final String chatMsg = tr(
+        '❌ A Dra. Joana Sílvia cancelou a tua consulta agendada para $_currentDate às $_currentTime.',
+        '❌ Dra. Joana Sílvia cancelled your appointment scheduled for $_currentDate at $_currentTime.',
+      );
+
+      await FirebaseFirestore.instance.collection('chat_$_patientId').add({
+        'text': chatMsg,
+        'senderId': currentUserId.isNotEmpty ? currentUserId : 'medica_joana',
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      await FcmNotificationService.instance.sendPushToUser(
+        targetUserId: _patientId,
+        senderName: 'Dra. Joana Sílvia • ${tr('Consulta', 'Appointment')}',
+        messageText: chatMsg,
+      );
+
+      if (mounted) {
+        Navigator.pop(context);
+      }
+    } catch (e) {
+      debugPrint("Erro ao cancelar consulta: $e");
+    }
+  }
+
+  void _confirmCancelDialog() {
+    final dialogBg = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final mainText = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: dialogBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+              color: isHighContrast ? const Color(0xFFFFD600) : Colors.white12),
+        ),
+        title: Text(
+          tr('Cancelar Consulta?', 'Cancel Appointment?'),
+          style: TextStyle(color: mainText, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          tr(
+            'Tens a certeza que queres cancelar a consulta de $_patientName ($_currentDate às $_currentTime)? O paciente será notificado no chat.',
+            'Are you sure you want to cancel $_patientName\'s appointment ($_currentDate at $_currentTime)? The patient will be notified in chat.',
+          ),
+          style: const TextStyle(color: Colors.white70, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(
+              tr('Manter', 'Keep'),
+              style: const TextStyle(color: Colors.white60),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () async {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(dialogCtx);
+              await _cancelAppointment();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              tr('Sim, Cancelar', 'Yes, Cancel'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _openRescheduleModalHere() {
+    HapticFeedback.mediumImpact();
+    DateTime tempSelectedDate = DateTime.now().add(const Duration(days: 1));
+    String tempSelectedTime = "";
+
+    final bgColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final textColor = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: bgColor,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(28)),
+      ),
+      builder: (sheetCtx) {
+        return StatefulBuilder(
+          builder: (BuildContext context, StateSetter setModalState) {
+            return SingleChildScrollView(
+              padding: const EdgeInsets.all(24.0),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Center(
+                    child: Container(
+                      width: 40,
+                      height: 4,
+                      decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(2),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 18),
+                  Text(
+                    tr('Remarcar Consulta', 'Reschedule Appointment'),
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 21,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Seleciona nova data e hora para $_patientName.',
+                      'Select a new date and time for $_patientName.',
+                    ),
+                    style: const TextStyle(color: Colors.white60, fontSize: 13.5),
+                  ),
+                  const SizedBox(height: 20),
+                  SizedBox(
+                    height: 78,
+                    child: ListView.builder(
+                      scrollDirection: Axis.horizontal,
+                      itemCount: 14,
+                      itemBuilder: (context, index) {
+                        final date = DateTime.now().add(Duration(days: index));
+                        final isSelected = date.day == tempSelectedDate.day &&
+                            date.month == tempSelectedDate.month;
+                        final isWeekend =
+                            date.weekday == 6 || date.weekday == 7;
+
+                        return GestureDetector(
+                          onTap: isWeekend
+                              ? null
+                              : () {
+                                  HapticFeedback.selectionClick();
+                                  setModalState(() {
+                                    tempSelectedDate = date;
+                                    tempSelectedTime = "";
+                                  });
+                                },
+                          child: Container(
+                            width: 58,
+                            margin: const EdgeInsets.only(right: 10),
+                            decoration: BoxDecoration(
+                              color: isSelected
+                                  ? _clinicalAccent
+                                  : Colors.white.withOpacity(0.05),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isSelected
+                                    ? Colors.transparent
+                                    : Colors.white12,
+                              ),
+                            ),
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Text(
+                                  _formatShortDay(date),
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.black
+                                        : (isWeekend
+                                            ? Colors.white24
+                                            : Colors.white70),
+                                    fontSize: 11.5,
+                                    fontWeight: isSelected
+                                        ? FontWeight.bold
+                                        : FontWeight.normal,
+                                  ),
+                                ),
+                                const SizedBox(height: 4),
+                                Text(
+                                  '${date.day}',
+                                  style: TextStyle(
+                                    color: isSelected
+                                        ? Colors.black
+                                        : (isWeekend
+                                            ? Colors.white24
+                                            : Colors.white),
+                                    fontSize: 17,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                  const SizedBox(height: 22),
+                  Text(
+                    tr('Horários Disponíveis', 'Available Slots'),
+                    style: TextStyle(
+                      color: textColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                  Wrap(
+                    spacing: 10,
+                    runSpacing: 10,
+                    children: _availableSlots.map((time) {
+                      final isSelectedTime = tempSelectedTime == time;
+                      final isOccupied = (time == "11:00 AM" &&
+                              tempSelectedDate.weekday == 3) ||
+                          (time == "2:30 PM" && tempSelectedDate.weekday == 5);
+
+                      return GestureDetector(
+                        onTap: isOccupied
+                            ? null
+                            : () {
+                                HapticFeedback.lightImpact();
+                                setModalState(() {
+                                  tempSelectedTime = time;
+                                });
+                              },
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 14, vertical: 10),
+                          decoration: BoxDecoration(
+                            color: isSelectedTime
+                                ? _clinicalAccent
+                                : Colors.white.withOpacity(0.05),
+                            borderRadius: BorderRadius.circular(12),
+                            border: Border.all(
+                              color: isSelectedTime
+                                  ? Colors.transparent
+                                  : Colors.white12,
+                            ),
+                          ),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(
+                                Icons.access_time,
+                                size: 15,
+                                color: isOccupied
+                                    ? Colors.white24
+                                    : (isSelectedTime
+                                        ? Colors.black
+                                        : Colors.white70),
+                              ),
+                              const SizedBox(width: 6),
+                              Text(
+                                time,
+                                style: TextStyle(
+                                  color: isOccupied
+                                      ? Colors.white24
+                                      : (isSelectedTime
+                                          ? Colors.black
+                                          : Colors.white),
+                                  fontWeight: isSelectedTime
+                                      ? FontWeight.bold
+                                      : FontWeight.normal,
+                                  decoration: isOccupied
+                                      ? TextDecoration.lineThrough
+                                      : null,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 26),
+                  SizedBox(
+                    width: double.infinity,
+                    child: ElevatedButton(
+                      onPressed: tempSelectedTime.isEmpty
+                          ? null
+                          : () async {
+                              HapticFeedback.heavyImpact();
+                              Navigator.pop(sheetCtx);
+                              await _rescheduleDirectly(
+                                newDate: tempSelectedDate,
+                                newTime: tempSelectedTime,
+                              );
+                            },
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: _clinicalAccent,
+                        foregroundColor: Colors.black,
+                        disabledBackgroundColor: Colors.white12,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                      ),
+                      child: Text(
+                        tr('Confirmar Nova Data', 'Confirm New Date'),
+                        style: const TextStyle(
+                            fontSize: 15, fontWeight: FontWeight.bold),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 12),
+                ],
+              ),
+            );
+          },
+        );
+      },
+    );
+  }
 
   // --- SELETOR DE JANELA TEMPORAL ---
   Widget _buildMainTimeSelector() {
@@ -581,10 +1050,9 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     final int tirInt = _summary['tirPercent'] != null
         ? (int.tryParse(_summary['tirPercent'].toString()) ?? 82)
         : (_isMaria ? 76 : 82);
-    final int hypoInt =
-        int.tryParse((_summary['recentHypos'] ?? (_isMaria ? '3' : '4'))
-                .toString()) ??
-            4;
+    final int hypoInt = int.tryParse(
+            (_summary['recentHypos'] ?? (_isMaria ? '3' : '4')).toString()) ??
+        4;
     final int hyperInt = (100 - tirInt - hypoInt).clamp(0, 100);
     final String gmiValue = ((avgGlucose + 46.7) / 28.7).toStringAsFixed(1);
 
@@ -906,23 +1374,32 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            tr('Detalhes da Consulta & Notas', 'Appointment Details & Notes'),
-            style: TextStyle(
-              color: mainTextColor,
-              fontSize: 16,
-              fontWeight: FontWeight.bold,
-            ),
+          Row(
+            children: [
+              Icon(Icons.event_available, size: 18, color: _clinicalAccent),
+              const SizedBox(width: 8),
+              Text(
+                tr('Gestão da Consulta', 'Appointment Management'),
+                style: TextStyle(
+                  color: mainTextColor,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
           ),
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Text(
             '${tr('Tipo', 'Type')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')}',
             style: TextStyle(color: mainTextColor, fontSize: 14),
           ),
           const SizedBox(height: 4),
           Text(
-            '${tr('Data e Hora', 'Date & Time')}: ${widget.appointmentData['date'] ?? '--'} • ${widget.appointmentData['time'] ?? '--'}',
-            style: TextStyle(color: subTextColor, fontSize: 13),
+            '${tr('Data e Hora', 'Date & Time')}: $_currentDate • $_currentTime',
+            style: TextStyle(
+                color: _clinicalAccent,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600),
           ),
           const SizedBox(height: 4),
           Text(
@@ -935,30 +1412,49 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
             style: TextStyle(color: mainTextColor, fontSize: 13),
           ),
           const SizedBox(height: 18),
-          SizedBox(
-            width: double.infinity,
-            child: ElevatedButton.icon(
-              onPressed: () {
-                Navigator.pop(context);
-                widget.onReschedulePressed();
-              },
-              icon: const Icon(Icons.edit_calendar, size: 18),
-              label: Text(
-                tr('Remarcar Consulta', 'Reschedule Appointment'),
-                style: const TextStyle(fontWeight: FontWeight.bold),
-              ),
-              style: ElevatedButton.styleFrom(
-                backgroundColor: isHighContrast
-                    ? const Color(0xFFFFD600)
-                    : const Color(0xFF3B82F6),
-                foregroundColor:
-                    isHighContrast ? Colors.black : Colors.white,
-                padding: const EdgeInsets.symmetric(vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(14),
+          Row(
+            children: [
+              Expanded(
+                child: ElevatedButton.icon(
+                  onPressed: _openRescheduleModalHere,
+                  icon: const Icon(Icons.edit_calendar, size: 17),
+                  label: Text(
+                    tr('Remarcar', 'Reschedule'),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isHighContrast
+                        ? const Color(0xFFFFD600)
+                        : const Color(0xFF3B82F6),
+                    foregroundColor:
+                        isHighContrast ? Colors.black : Colors.white,
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
                 ),
               ),
-            ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: OutlinedButton.icon(
+                  onPressed: _confirmCancelDialog,
+                  icon: const Icon(Icons.event_busy, size: 17),
+                  label: Text(
+                    tr('Cancelar', 'Cancel'),
+                    style: const TextStyle(fontWeight: FontWeight.bold),
+                  ),
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Colors.redAccent,
+                    side: const BorderSide(color: Colors.redAccent),
+                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
         ],
       ),
@@ -1088,7 +1584,11 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   const SizedBox(width: 24),
                   Expanded(
                     flex: 5,
-                    child: appointmentCard,
+                    child: ListView(
+                      children: [
+                        appointmentCard,
+                      ],
+                    ),
                   ),
                 ],
               ),
