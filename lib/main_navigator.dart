@@ -21,6 +21,9 @@ class MainNavigator extends StatefulWidget {
 class _MainNavigatorState extends State<MainNavigator> {
   int _currentIndex = 0;
 
+  // Posição livre do botão flutuante '+' (inicializada no canto inferior direito)
+  Offset? _fabOffset;
+
   Widget get _currentScreen => [
         const HomeTab(),
         const DiaryTab(),
@@ -250,6 +253,196 @@ class _MainNavigatorState extends State<MainNavigator> {
     );
   }
 
+  Widget _buildDraggableSpeedDial(
+      BuildContext context, BoxConstraints constraints) {
+    const double fabSize = 56.0;
+    const double margin = 16.0;
+    final double bottomSafe = MediaQuery.of(context).padding.bottom + 100.0;
+
+    final double maxX =
+        (constraints.maxWidth - fabSize - margin).clamp(margin, double.infinity);
+    final double maxY =
+        (constraints.maxHeight - fabSize - bottomSafe).clamp(margin, double.infinity);
+
+    final Offset currentPos = _fabOffset ?? Offset(maxX, maxY);
+    final double clampedX = currentPos.dx.clamp(margin, maxX);
+    final double clampedY = currentPos.dy.clamp(margin, maxY);
+
+    // Adapta direção e lado das etiquetas consoante a posição no ecrã
+    final bool isTopHalf = clampedY < constraints.maxHeight * 0.42;
+    final bool isLeftHalf = clampedX < constraints.maxWidth * 0.45;
+
+    return Positioned(
+      left: clampedX,
+      top: clampedY,
+      child: GestureDetector(
+        onPanUpdate: (details) {
+          setState(() {
+            final base = _fabOffset ?? Offset(clampedX, clampedY);
+            _fabOffset = Offset(
+              (base.dx + details.delta.dx).clamp(margin, maxX),
+              (base.dy + details.delta.dy).clamp(margin, maxY),
+            );
+          });
+        },
+        child: Tooltip(
+          message: tr(
+            'Toca para registar ou arrasta para mover',
+            'Tap to log or drag to move',
+          ),
+          child: Container(
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: isHighContrast ? const Color(0xFFFFD600) : null,
+              gradient: isHighContrast
+                  ? null
+                  : const LinearGradient(
+                      colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+                      begin: Alignment.topLeft,
+                      end: Alignment.bottomRight,
+                    ),
+              boxShadow: isHighContrast
+                  ? null
+                  : [
+                      BoxShadow(
+                        color: const Color(0xFF3B82F6).withOpacity(0.4),
+                        blurRadius: 15,
+                        spreadRadius: 2,
+                        offset: const Offset(0, 4),
+                      ),
+                    ],
+            ),
+            child: SpeedDial(
+              backgroundColor: Colors.transparent,
+              elevation: 0,
+              icon: Icons.add,
+              activeIcon: Icons.close,
+              direction:
+                  isTopHalf ? SpeedDialDirection.down : SpeedDialDirection.up,
+              switchLabelPosition: isLeftHalf,
+              spacing: 16,
+              spaceBetweenChildren: 12,
+              foregroundColor: isHighContrast ? Colors.black : Colors.white,
+              overlayColor: const Color(0xFF090C10),
+              overlayOpacity: 0.85,
+              shape: const CircleBorder(),
+              children: [
+                SpeedDialChild(
+                  child: Icon(Icons.camera_alt_outlined,
+                      color: isHighContrast ? Colors.black : Colors.white),
+                  backgroundColor: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : const Color(0xFF3B82F6),
+                  shape: const CircleBorder(),
+                  labelWidget: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    margin: EdgeInsets.only(
+                      right: isLeftHalf ? 0 : 12,
+                      left: isLeftHalf ? 12 : 0,
+                    ),
+                    decoration: BoxDecoration(
+                        color: isHighContrast ? Colors.black : null,
+                        gradient: isHighContrast
+                            ? null
+                            : const LinearGradient(colors: [
+                                Color(0xFF3B82F6),
+                                Color(0xFF8B5CF6)
+                              ]),
+                        borderRadius: BorderRadius.circular(16),
+                        border: isHighContrast
+                            ? Border.all(
+                                color: const Color(0xFFFFD600), width: 2)
+                            : null,
+                        boxShadow: isHighContrast
+                            ? null
+                            : [
+                                BoxShadow(
+                                    color: const Color(0xFF3B82F6)
+                                        .withOpacity(0.3),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 4))
+                              ]),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome,
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.white,
+                            size: 16),
+                        const SizedBox(width: 8),
+                        Text(tr('Analisar Refeição', 'Analyze Meal'),
+                            style: TextStyle(
+                                color: isHighContrast
+                                    ? const Color(0xFFFFD600)
+                                    : Colors.white,
+                                fontWeight: FontWeight.bold,
+                                fontSize: 14)),
+                      ],
+                    ),
+                  ),
+                  onTap: () => Navigator.of(context).push(
+                      MaterialPageRoute(builder: (_) => const CameraScreen())),
+                ),
+                SpeedDialChild(
+                  child: Icon(Icons.edit_note,
+                      color: isHighContrast ? Colors.black : Colors.white),
+                  backgroundColor: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : const Color(0xFF141923),
+                  shape: const CircleBorder(),
+                  labelWidget: Container(
+                    padding: const EdgeInsets.symmetric(
+                        horizontal: 20, vertical: 12),
+                    margin: EdgeInsets.only(
+                      right: isLeftHalf ? 0 : 12,
+                      left: isLeftHalf ? 12 : 0,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isHighContrast
+                          ? Colors.black
+                          : const Color(0xFF141923),
+                      borderRadius: BorderRadius.circular(16),
+                      border: Border.all(
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white.withOpacity(0.1),
+                          width: isHighContrast ? 2 : 1),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.edit,
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.white70,
+                            size: 16),
+                        const SizedBox(width: 8),
+                        Text(tr('Registo Manual', 'Manual Entry'),
+                            style: TextStyle(
+                                color: isHighContrast
+                                    ? const Color(0xFFFFD600)
+                                    : Colors.white,
+                                fontWeight: FontWeight.w600,
+                                fontSize: 14)),
+                      ],
+                    ),
+                  ),
+                  onTap: () async {
+                    await Navigator.of(context).push(MaterialPageRoute(
+                        builder: (_) => const ManualEntryScreen()));
+                    setState(() {});
+                  },
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final Color unifiedBg =
@@ -280,37 +473,26 @@ class _MainNavigatorState extends State<MainNavigator> {
                 );
               },
             ),
-            IconButton(
-              icon: Icon(Icons.notifications_outlined,
-                  color: isHighContrast ? titleColor : Colors.redAccent),
-              onPressed: _showPredictiveAlert,
-            ),
             Padding(
-              padding: const EdgeInsets.only(right: 16.0, left: 4.0),
-              child: GestureDetector(
-                onTap: () => setState(() => _currentIndex = 3),
-                child: Container(
-                  padding: const EdgeInsets.all(2),
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                        color: isHighContrast ? titleColor : Colors.white24,
-                        width: 1),
-                  ),
-                  child: CircleAvatar(
-                    radius: 14,
-                    backgroundColor: isHighContrast
-                        ? const Color(0xFFFFD600)
-                        : const Color(0xFF387A76),
-                    child: Icon(Icons.person,
-                        color: isHighContrast ? Colors.black : Colors.white,
-                        size: 16),
-                  ),
-                ),
+              padding: const EdgeInsets.only(right: 8.0),
+              child: IconButton(
+                icon: Icon(Icons.notifications_outlined,
+                    color: isHighContrast ? titleColor : Colors.redAccent),
+                tooltip: tr('Simular Alerta Preditivo', 'Simulate Alert'),
+                onPressed: _showPredictiveAlert,
               ),
             ),
           ]),
-      body: _currentScreen,
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          return Stack(
+            children: [
+              _currentScreen,
+              _buildDraggableSpeedDial(context, constraints),
+            ],
+          );
+        },
+      ),
       bottomNavigationBar: SafeArea(
         child: AdaptiveGlassContainer(
           margin: const EdgeInsets.only(left: 16, right: 16, bottom: 16),
@@ -334,144 +516,6 @@ class _MainNavigatorState extends State<MainNavigator> {
           ),
         ),
       ),
-      floatingActionButton: Container(
-        decoration: BoxDecoration(
-          shape: BoxShape.circle,
-          color: isHighContrast ? const Color(0xFFFFD600) : null,
-          gradient: isHighContrast
-              ? null
-              : const LinearGradient(
-                  colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-          boxShadow: isHighContrast
-              ? null
-              : [
-                  BoxShadow(
-                    color: const Color(0xFF3B82F6).withOpacity(0.4),
-                    blurRadius: 15,
-                    spreadRadius: 2,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-        ),
-        child: SpeedDial(
-          backgroundColor: Colors.transparent,
-          elevation: 0,
-          icon: Icons.add,
-          activeIcon: Icons.close,
-          spacing: 16,
-          spaceBetweenChildren: 12,
-          foregroundColor: isHighContrast ? Colors.black : Colors.white,
-          overlayColor: const Color(0xFF090C10),
-          overlayOpacity: 0.85,
-          shape: const CircleBorder(),
-          children: [
-            SpeedDialChild(
-              child: Icon(Icons.camera_alt_outlined,
-                  color: isHighContrast ? Colors.black : Colors.white),
-              backgroundColor: isHighContrast
-                  ? const Color(0xFFFFD600)
-                  : const Color(0xFF3B82F6),
-              shape: const CircleBorder(),
-              labelWidget: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                margin: const EdgeInsets.only(right: 16),
-                decoration: BoxDecoration(
-                    color: isHighContrast ? Colors.black : null,
-                    gradient: isHighContrast
-                        ? null
-                        : const LinearGradient(
-                            colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)]),
-                    borderRadius: BorderRadius.circular(16),
-                    border: isHighContrast
-                        ? Border.all(
-                            color: const Color(0xFFFFD600), width: 2)
-                        : null,
-                    boxShadow: isHighContrast
-                        ? null
-                        : [
-                            BoxShadow(
-                                color:
-                                    const Color(0xFF3B82F6).withOpacity(0.3),
-                                blurRadius: 8,
-                                offset: const Offset(0, 4))
-                          ]),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_awesome,
-                        color: isHighContrast
-                            ? const Color(0xFFFFD600)
-                            : Colors.white,
-                        size: 16),
-                    const SizedBox(width: 8),
-                    Text(tr('Analisar Refeição', 'Analyze Meal'),
-                        style: TextStyle(
-                            color: isHighContrast
-                                ? const Color(0xFFFFD600)
-                                : Colors.white,
-                            fontWeight: FontWeight.bold,
-                            fontSize: 14)),
-                  ],
-                ),
-              ),
-              onTap: () => Navigator.of(context).push(
-                  MaterialPageRoute(builder: (_) => const CameraScreen())),
-            ),
-            SpeedDialChild(
-              child: Icon(Icons.edit_note,
-                  color: isHighContrast ? Colors.black : Colors.white),
-              backgroundColor: isHighContrast
-                  ? const Color(0xFFFFD600)
-                  : const Color(0xFF141923),
-              shape: const CircleBorder(),
-              labelWidget: Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
-                margin: const EdgeInsets.only(right: 16),
-                decoration: BoxDecoration(
-                  color: isHighContrast
-                      ? Colors.black
-                      : const Color(0xFF141923),
-                  borderRadius: BorderRadius.circular(16),
-                  border: Border.all(
-                      color: isHighContrast
-                          ? const Color(0xFFFFD600)
-                          : Colors.white.withOpacity(0.1),
-                      width: isHighContrast ? 2 : 1),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.edit,
-                        color: isHighContrast
-                            ? const Color(0xFFFFD600)
-                            : Colors.white70,
-                        size: 16),
-                    const SizedBox(width: 8),
-                    Text(tr('Registo Manual', 'Manual Entry'),
-                        style: TextStyle(
-                            color: isHighContrast
-                                ? const Color(0xFFFFD600)
-                                : Colors.white,
-                            fontWeight: FontWeight.w600,
-                            fontSize: 14)),
-                  ],
-                ),
-              ),
-              onTap: () async {
-                await Navigator.of(context).push(MaterialPageRoute(
-                    builder: (_) => const ManualEntryScreen()));
-                setState(() {});
-              },
-            ),
-          ],
-        ),
-      ),
-      floatingActionButtonLocation: FloatingActionButtonLocation.endFloat,
     );
   }
 }
