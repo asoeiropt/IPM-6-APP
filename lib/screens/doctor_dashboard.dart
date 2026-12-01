@@ -991,6 +991,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           mainTextColor: mainTextColor,
           subTextColor: subTextColor,
           onCardTapped: () => _openPatientDetail(docId, appt),
+          onRescheduleTapped: () => _showCalendarBottomSheet(docId, appt),
           onChatTapped: () => _openPatientChat(docId, appt),
         );
       }),
@@ -1396,6 +1397,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     required Color mainTextColor,
     required Color subTextColor,
     required VoidCallback onCardTapped,
+    required VoidCallback onRescheduleTapped,
     required VoidCallback onChatTapped,
   }) {
     final double opacity = isCompleted ? 0.4 : 1.0;
@@ -1482,6 +1484,21 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       ),
                     ],
                   ],
+                ),
+              ),
+              GestureDetector(
+                onTap: () {
+                  HapticFeedback.lightImpact();
+                  onRescheduleTapped();
+                },
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  color: Colors.transparent,
+                  child: Icon(Icons.edit_calendar,
+                      color: isHighContrast
+                          ? const Color(0xFFFFD600)
+                          : Colors.white24,
+                      size: 22),
                 ),
               ),
               GestureDetector(
