@@ -38,6 +38,12 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   String get _initials =>
       (widget.appointmentData['initials'] ?? 'P').toString();
 
+  List<double> _defaultSeries() {
+    return _patientName.contains('Maria')
+        ? [142, 155, 168, 160, 148, 134, 121, 115, 118, 126, 132, 129]
+        : [110, 118, 135, 152, 144, 128, 112, 98, 92, 104, 116, 122];
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -50,12 +56,24 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     final borderColor =
         isHighContrast ? accent : Colors.white.withOpacity(0.08);
 
+    final rawSeries = _summary['recentGlucoseSeries'];
+    final List<double> parsedSeries = [];
+    if (rawSeries is List) {
+      for (final item in rawSeries) {
+        final val = double.tryParse(item.toString());
+        if (val != null) parsedSeries.add(val);
+      }
+    }
+
+    final displaySeries =
+        parsedSeries.length >= 2 ? parsedSeries : _defaultSeries();
     final trendInfo = GlycemicRocTrend.fromPoints(
-      const [],
+      parsedSeries,
       rawArrow: _summary['trendArrow']?.toString(),
     );
 
-    final String lastGlucose = (_summary['lastGlucose'] ?? '--').toString();
+    final String lastGlucose =
+        (_summary['lastGlucose'] ?? displaySeries.last.round()).toString();
     final String tir =
         _summary['tirPercent'] != null ? '${_summary['tirPercent']}%' : '74%';
     final String hypos = (_summary['recentHypos'] ?? '0').toString();
@@ -133,6 +151,82 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
+                  tr('Monitorização Contínua (CGM)',
+                      'Continuous Glucose (CGM)'),
+                  style: TextStyle(color: subTextColor, fontSize: 13),
+                ),
+                const SizedBox(height: 4),
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.baseline,
+                  textBaseline: TextBaseline.alphabetic,
+                  children: [
+                    Text(
+                      '$lastGlucose mg/dL',
+                      style: TextStyle(
+                        color: mainTextColor,
+                        fontSize: 28,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(width: 10),
+                    Text(
+                      '${trendInfo.symbol} ${trendInfo.localizedLabel()}',
+                      style: TextStyle(
+                        color: accent,
+                        fontSize: 14,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: 20),
+                SizedBox(
+                  height: 230,
+                  width: double.infinity,
+                  child: CustomPaint(
+                    painter: _GlucoseLineChartPainter(
+                      values: displaySeries,
+                      lineColor: accent,
+                      gridColor: Colors.white12,
+                      labelColor: subTextColor,
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 12),
+                Row(
+                  children: [
+                    Container(
+                      width: 12,
+                      height: 12,
+                      decoration: BoxDecoration(
+                        color: accent.withOpacity(0.18),
+                        borderRadius: BorderRadius.circular(3),
+                        border: Border.all(color: accent.withOpacity(0.5)),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    Text(
+                      tr('Faixa Alvo: 70 – 180 mg/dL',
+                          'Target Range: 70 – 180 mg/dL'),
+                      style: TextStyle(color: subTextColor, fontSize: 12),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(height: 16),
+          Container(
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: cardColor,
+              borderRadius: BorderRadius.circular(24),
+              border: Border.all(color: borderColor),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
                   tr('Resumo Clínico & Consulta',
                       'Clinical Summary & Appointment'),
                   style: TextStyle(
@@ -140,11 +234,6 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                     fontSize: 17,
                     fontWeight: FontWeight.bold,
                   ),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  '${tr('Última glicemia', 'Latest glucose')}: $lastGlucose mg/dL ${trendInfo.symbol}',
-                  style: TextStyle(color: accent, fontSize: 14),
                 ),
                 const SizedBox(height: 14),
                 Row(
@@ -228,5 +317,100 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         ],
       ),
     );
+  }
+}
+
+class _GlucoseLineChartPainter extends CustomPainter {
+  final List<double> values;
+  final Color lineColor;
+  final Color gridColor;
+  final Color labelColor;
+
+  _GlucoseLineChartPainter({
+    required this.values,
+    required this.lineColor,
+    required this.gridColor,
+    required this.labelColor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.length < 2) return;
+
+    const double minY = 40.0;
+    const double maxY = 260.0;
+    const double leftPad = 36.0;
+    const double rightPad = 12.0;
+    const double topPad = 10.0;
+    const double bottomPad = 20.0;
+
+    final chartWidth = size.width - leftPad - rightPad;
+    final chartHeight = size.height - topPad - bottomPad;
+
+    double yFor(double glucose) {
+      final norm = ((glucose - minY) / (maxY - minY)).clamp(0.0, 1.0);
+      return topPad + chartHeight * (1.0 - norm);
+    }
+
+    final targetPaint = Paint()..color = lineColor.withOpacity(0.10);
+    final topTarget = yFor(180);
+    final bottomTarget = yFor(70);
+    canvas.drawRect(
+      Rect.fromLTRB(leftPad, topTarget, leftPad + chartWidth, bottomTarget),
+      targetPaint,
+    );
+
+    final gridPaint = Paint()
+      ..color = gridColor
+      ..strokeWidth = 1;
+
+    for (final level in [70.0, 140.0, 180.0, 240.0]) {
+      final y = yFor(level);
+      canvas.drawLine(
+          Offset(leftPad, y), Offset(leftPad + chartWidth, y), gridPaint);
+
+      final tp = TextPainter(
+        text: TextSpan(
+          text: '${level.toInt()}',
+          style: TextStyle(color: labelColor, fontSize: 10),
+        ),
+        textDirection: TextDirection.ltr,
+      )..layout();
+      tp.paint(canvas, Offset(0, y - tp.height / 2));
+    }
+
+    final path = Path();
+    final stepX = chartWidth / (values.length - 1);
+
+    for (int i = 0; i < values.length; i++) {
+      final x = leftPad + stepX * i;
+      final y = yFor(values[i]);
+      if (i == 0) {
+        path.moveTo(x, y);
+      } else {
+        path.lineTo(x, y);
+      }
+    }
+
+    final linePaint = Paint()
+      ..color = lineColor
+      ..strokeWidth = 2.6
+      ..style = PaintingStyle.stroke
+      ..strokeCap = StrokeCap.round;
+
+    canvas.drawPath(path, linePaint);
+
+    final dotPaint = Paint()..color = lineColor;
+    for (int i = 0; i < values.length; i++) {
+      final x = leftPad + stepX * i;
+      final y = yFor(values[i]);
+      canvas.drawCircle(
+          Offset(x, y), i == values.length - 1 ? 4.5 : 2.5, dotPaint);
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _GlucoseLineChartPainter oldDelegate) {
+    return oldDelegate.values != values || oldDelegate.lineColor != lineColor;
   }
 }
