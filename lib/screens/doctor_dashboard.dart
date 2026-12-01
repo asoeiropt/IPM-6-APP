@@ -9,6 +9,122 @@ import '../fcm_notification_service.dart';
 import 'doctor_chat_screen.dart';
 import 'doctor_profile_screen.dart';
 
+enum GlycemicTrend {
+  risingFast,
+  rising,
+  steady,
+  falling,
+  fallingFast,
+}
+
+class GlycemicRocTrend {
+  final GlycemicTrend trend;
+  final double? rocMgDlPerMin;
+
+  const GlycemicRocTrend({
+    required this.trend,
+    this.rocMgDlPerMin,
+  });
+
+  static GlycemicRocTrend fromPoints(
+    List<double> values, {
+    double intervalMinutes = 5.0,
+    String? rawArrow,
+  }) {
+    if (values.length >= 2 && intervalMinutes > 0) {
+      final double prev = values[values.length - 2];
+      final double curr = values.last;
+      final double roc = (curr - prev) / intervalMinutes;
+
+      if (roc >= 2.0) {
+        return GlycemicRocTrend(
+            trend: GlycemicTrend.risingFast, rocMgDlPerMin: roc);
+      }
+      if (roc >= 0.8) {
+        return GlycemicRocTrend(
+            trend: GlycemicTrend.rising, rocMgDlPerMin: roc);
+      }
+      if (roc <= -2.0) {
+        return GlycemicRocTrend(
+            trend: GlycemicTrend.fallingFast, rocMgDlPerMin: roc);
+      }
+      if (roc <= -0.8) {
+        return GlycemicRocTrend(
+            trend: GlycemicTrend.falling, rocMgDlPerMin: roc);
+      }
+      return GlycemicRocTrend(trend: GlycemicTrend.steady, rocMgDlPerMin: roc);
+    }
+
+    switch ((rawArrow ?? '').trim()) {
+      case '↑↑':
+      case '⇑':
+        return const GlycemicRocTrend(trend: GlycemicTrend.risingFast);
+      case '↑':
+      case '↗':
+        return const GlycemicRocTrend(trend: GlycemicTrend.rising);
+      case '↓↓':
+      case '⇓':
+        return const GlycemicRocTrend(trend: GlycemicTrend.fallingFast);
+      case '↓':
+      case '↘':
+        return const GlycemicRocTrend(trend: GlycemicTrend.falling);
+      default:
+        return const GlycemicRocTrend(trend: GlycemicTrend.steady);
+    }
+  }
+
+  String get symbol {
+    switch (trend) {
+      case GlycemicTrend.risingFast:
+        return '↑↑';
+      case GlycemicTrend.rising:
+        return '↗';
+      case GlycemicTrend.steady:
+        return '→';
+      case GlycemicTrend.falling:
+        return '↘';
+      case GlycemicTrend.fallingFast:
+        return '↓↓';
+    }
+  }
+
+  String localizedLabel() {
+    switch (trend) {
+      case GlycemicTrend.risingFast:
+        return tr('A subir rápido', 'Rising fast');
+      case GlycemicTrend.rising:
+        return tr('A subir', 'Rising');
+      case GlycemicTrend.steady:
+        return tr('Estável', 'Steady');
+      case GlycemicTrend.falling:
+        return tr('A descer', 'Falling');
+      case GlycemicTrend.fallingFast:
+        return tr('A descer rápido', 'Falling fast');
+    }
+  }
+
+  String formattedRoc() {
+    if (rocMgDlPerMin == null) return '';
+    final sign = rocMgDlPerMin! > 0 ? '+' : '';
+    return '$sign${rocMgDlPerMin!.toStringAsFixed(1)} mg/dL/min';
+  }
+
+  bool isPredictiveHypoRisk({
+    required double currentGlucoseMgDl,
+    double activeInsulinUnits = 0.0,
+  }) {
+    final bool fallingTrend =
+        trend == GlycemicTrend.falling || trend == GlycemicTrend.fallingFast;
+    final bool projectedDropSoon = rocMgDlPerMin != null &&
+        rocMgDlPerMin! < 0 &&
+        (currentGlucoseMgDl + (rocMgDlPerMin! * 20.0)) < 75.0;
+
+    return currentGlucoseMgDl < 70.0 ||
+        (fallingTrend && currentGlucoseMgDl < 95.0) ||
+        (projectedDropSoon && activeInsulinUnits > 0.5);
+  }
+}
+
 class DoctorDashboard extends StatefulWidget {
   const DoctorDashboard({super.key});
 
@@ -61,6 +177,27 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return appt;
   }
 
+  GlycemicRocTrend _resolveTrendFromSummary(Map<String, dynamic> summary) {
+    final rawSeries = summary['recentGlucoseSeries'];
+    final List<double> series = [];
+    if (rawSeries is List) {
+      for (final item in rawSeries) {
+        final parsed = double.tryParse(item.toString());
+        if (parsed != null) series.add(parsed);
+      }
+    }
+    final double interval =
+        double.tryParse((summary['sampleIntervalMinutes'] ?? '5').toString()) ??
+            5.0;
+    final String? arrow = summary['trendArrow']?.toString();
+
+    return GlycemicRocTrend.fromPoints(
+      series,
+      intervalMinutes: interval,
+      rawArrow: arrow,
+    );
+  }
+
   void _openPatientChat(String docId, Map<String, dynamic> appt) {
     Navigator.push(
       context,
@@ -90,8 +227,11 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     final String contextNote = (summary['contextNote'] ??
             tr('Sem nota de contexto registada', 'No context note recorded'))
         .toString();
+
+    final trendInfo = _resolveTrendFromSummary(summary);
+    final String rocText = trendInfo.formattedRoc();
     final String glucoseInfo = summary['lastGlucose'] != null
-        ? '${summary['lastGlucose']} mg/dL ${summary['trendArrow'] ?? ''}'.trim()
+        ? '${summary['lastGlucose']} mg/dL ${trendInfo.symbol} • ${trendInfo.localizedLabel()}${rocText.isNotEmpty ? ' ($rocText)' : ''}'
         : '--';
 
     final accent =
@@ -920,6 +1060,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       final appt = doc.data() as Map<String, dynamic>;
                       final docId = doc.id;
                       final summary = _extractClinicalSummary(appt);
+                      final trendInfo = _resolveTrendFromSummary(summary);
 
                       Color statusColor = const Color(0xFF2DD4BF);
                       if (appt['initials'] == 'MS') {
@@ -940,8 +1081,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                           0;
                       final String ctxShort =
                           (summary['contextNote'] ?? '').toString();
+                      final String trendPill = summary['lastGlucose'] != null
+                          ? '${summary['lastGlucose']} mg/dL ${trendInfo.symbol}'
+                          : trendInfo.symbol;
 
                       final List<String> pills = [
+                        trendPill,
                         if (tirStr.isNotEmpty) tirStr,
                         if (hypos > 0) tr('$hypos hypo(s)', '$hypos hypo(s)'),
                         if (highBolus > 0)
