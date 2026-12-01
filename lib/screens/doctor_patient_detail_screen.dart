@@ -66,14 +66,14 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _isCancelled =
+    _isCancelled = widget.appointmentData['isCancelled'] == true ||
         (widget.appointmentData['status'] ?? '').toString() == 'cancelled';
-    _currentDate = _isCancelled
-        ? '--'
-        : (widget.appointmentData['date'] ?? '--').toString();
-    _currentTime = _isCancelled
-        ? '--'
-        : (widget.appointmentData['time'] ?? '--').toString();
+    final rawDate = (widget.appointmentData['date'] ?? '').toString().trim();
+    final rawTime = (widget.appointmentData['time'] ?? '').toString().trim();
+    _currentDate =
+        (_isCancelled || rawDate.isEmpty) ? '--' : rawDate;
+    _currentTime =
+        (_isCancelled || rawTime.isEmpty) ? '--' : rawTime;
 
     final summary = _summary;
     _icRatio = int.tryParse((summary['icRatio'] ?? (_isMaria ? '10' : '12'))
@@ -200,8 +200,11 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     try {
       await FirebaseFirestore.instance
           .collection('appointments')
-          .doc(widget.docId)
+          .doc(_patientId)
           .set({
+        'patientId': _patientId,
+        'patientName': _patientName,
+        'initials': _initials,
         'doctorNotes': text,
         'clinicalSummary': {
           'doctorNotes': text,
@@ -233,13 +236,15 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     try {
       await FirebaseFirestore.instance
           .collection('appointments')
-          .doc(widget.docId)
+          .doc(_patientId)
           .set({
         'patientId': _patientId,
         'patientName': _patientName,
+        'initials': _initials,
         'date': formattedDate,
         'time': newTime,
         'status': 'scheduled',
+        'isCancelled': false,
         'isCompleted': false,
         'updatedBy': 'Dra. Joana Sílvia',
         'updatedAt': FieldValue.serverTimestamp(),
@@ -287,11 +292,15 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     try {
       await FirebaseFirestore.instance
           .collection('appointments')
-          .doc(widget.docId)
+          .doc(_patientId)
           .set({
+        'patientId': _patientId,
+        'patientName': _patientName,
+        'initials': _initials,
         'status': 'cancelled',
-        'date': '--',
-        'time': '--',
+        'isCancelled': true,
+        'date': '',
+        'time': '',
         'updatedBy': 'Dra. Joana Sílvia',
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -646,8 +655,11 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     try {
       await FirebaseFirestore.instance
           .collection('appointments')
-          .doc(widget.docId)
+          .doc(_patientId)
           .set({
+        'patientId': _patientId,
+        'patientName': _patientName,
+        'initials': _initials,
         'clinicalSummary': {
           'icRatio': ic,
           'isf': isf,
