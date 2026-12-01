@@ -35,6 +35,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
 
   late String _currentDate;
   late String _currentTime;
+  late bool _isCancelled;
 
   // Parâmetros terapêuticos ativos
   late int _icRatio; // 1U por X g HC
@@ -65,8 +66,14 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   @override
   void initState() {
     super.initState();
-    _currentDate = (widget.appointmentData['date'] ?? '--').toString();
-    _currentTime = (widget.appointmentData['time'] ?? '--').toString();
+    _isCancelled =
+        (widget.appointmentData['status'] ?? '').toString() == 'cancelled';
+    _currentDate = _isCancelled
+        ? '--'
+        : (widget.appointmentData['date'] ?? '--').toString();
+    _currentTime = _isCancelled
+        ? '--'
+        : (widget.appointmentData['time'] ?? '--').toString();
 
     final summary = _summary;
     _icRatio = int.tryParse((summary['icRatio'] ?? (_isMaria ? '10' : '12'))
@@ -232,6 +239,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         'patientName': _patientName,
         'date': formattedDate,
         'time': newTime,
+        'status': 'scheduled',
+        'isCompleted': false,
         'updatedBy': 'Dra. Joana Sílvia',
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -255,6 +264,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
 
       if (mounted) {
         setState(() {
+          _isCancelled = false;
           _currentDate = formattedDate;
           _currentTime = newTime;
         });
@@ -271,15 +281,24 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   }
 
   Future<void> _cancelAppointment() async {
+    final prevDate = _currentDate;
+    final prevTime = _currentTime;
+
     try {
       await FirebaseFirestore.instance
           .collection('appointments')
           .doc(widget.docId)
-          .delete();
+          .set({
+        'status': 'cancelled',
+        'date': '--',
+        'time': '--',
+        'updatedBy': 'Dra. Joana Sílvia',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
 
       final String chatMsg = tr(
-        '❌ A Dra. Joana Sílvia cancelou a tua consulta agendada para $_currentDate às $_currentTime.',
-        '❌ Dra. Joana Sílvia cancelled your appointment scheduled for $_currentDate at $_currentTime.',
+        '❌ A Dra. Joana Sílvia cancelou a tua consulta agendada para $prevDate às $prevTime.',
+        '❌ Dra. Joana Sílvia cancelled your appointment scheduled for $prevDate at $prevTime.',
       );
 
       await FirebaseFirestore.instance.collection('chat_$_patientId').add({
@@ -295,7 +314,18 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       );
 
       if (mounted) {
-        Navigator.pop(context);
+        setState(() {
+          _isCancelled = true;
+          _currentDate = '--';
+          _currentTime = '--';
+        });
+        _showSuccessBanner(
+          tr(
+            'Consulta cancelada. O doente mantém-se na lista.',
+            'Appointment cancelled. Patient remains in the list.',
+          ),
+          bgColor: Colors.redAccent,
+        );
       }
     } catch (e) {
       debugPrint("Erro ao cancelar consulta: $e");
@@ -321,8 +351,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         ),
         content: Text(
           tr(
-            'Tens a certeza que queres cancelar a consulta de $_patientName ($_currentDate às $_currentTime)? O paciente será notificado no chat.',
-            'Are you sure you want to cancel $_patientName\'s appointment ($_currentDate at $_currentTime)? The patient will be notified in chat.',
+            'Tens a certeza que queres cancelar a consulta de $_patientName ($_currentDate às $_currentTime)? O doente não será apagado e será notificado no chat.',
+            'Are you sure you want to cancel $_patientName\'s appointment ($_currentDate at $_currentTime)? The patient will not be deleted and will be notified in chat.',
           ),
           style: const TextStyle(color: Colors.white70, fontSize: 14),
         ),
@@ -393,7 +423,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   ),
                   const SizedBox(height: 18),
                   Text(
-                    tr('Remarcar Consulta', 'Reschedule Appointment'),
+                    tr('Agendar / Remarcar Consulta',
+                        'Schedule / Reschedule Appointment'),
                     style: TextStyle(
                       color: textColor,
                       fontSize: 21,
@@ -583,7 +614,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                         ),
                       ),
                       child: Text(
-                        tr('Confirmar Nova Data', 'Confirm New Date'),
+                        tr('Confirmar Data', 'Confirm Date'),
                         style: const TextStyle(
                             fontSize: 15, fontWeight: FontWeight.bold),
                       ),
@@ -1632,17 +1663,41 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(Icons.event_available, size: 18, color: _clinicalAccent),
-              const SizedBox(width: 8),
-              Text(
-                tr('Gestão da Consulta', 'Appointment Management'),
-                style: TextStyle(
-                  color: mainTextColor,
-                  fontSize: 15.5,
-                  fontWeight: FontWeight.bold,
-                ),
+              Row(
+                children: [
+                  Icon(Icons.event_available, size: 18, color: _clinicalAccent),
+                  const SizedBox(width: 8),
+                  Text(
+                    tr('Gestão da Consulta', 'Appointment Management'),
+                    style: TextStyle(
+                      color: mainTextColor,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
               ),
+              if (_isCancelled)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: Colors.redAccent.withOpacity(0.15),
+                    borderRadius: BorderRadius.circular(8),
+                    border:
+                        Border.all(color: Colors.redAccent.withOpacity(0.5)),
+                  ),
+                  child: Text(
+                    tr('Cancelada', 'Cancelled'),
+                    style: const TextStyle(
+                      color: Colors.redAccent,
+                      fontSize: 11.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: 12),
@@ -1652,9 +1707,11 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            '${tr('Data e Hora', 'Date & Time')}: $_currentDate • $_currentTime',
+            _isCancelled
+                ? '${tr('Estado', 'Status')}: ${tr('Sem consulta agendada (Cancelada)', 'No scheduled visit (Cancelled)')}'
+                : '${tr('Data e Hora', 'Date & Time')}: $_currentDate • $_currentTime',
             style: TextStyle(
-                color: _clinicalAccent,
+                color: _isCancelled ? Colors.redAccent : _clinicalAccent,
                 fontSize: 13.5,
                 fontWeight: FontWeight.w600),
           ),
@@ -1676,7 +1733,9 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   onPressed: _openRescheduleModalHere,
                   icon: const Icon(Icons.edit_calendar, size: 17),
                   label: Text(
-                    tr('Remarcar', 'Reschedule'),
+                    _isCancelled
+                        ? tr('Agendar Nova', 'Schedule New')
+                        : tr('Remarcar', 'Reschedule'),
                     style: const TextStyle(fontWeight: FontWeight.bold),
                   ),
                   style: ElevatedButton.styleFrom(
@@ -1692,25 +1751,27 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   ),
                 ),
               ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: OutlinedButton.icon(
-                  onPressed: _confirmCancelDialog,
-                  icon: const Icon(Icons.event_busy, size: 17),
-                  label: Text(
-                    tr('Cancelar', 'Cancel'),
-                    style: const TextStyle(fontWeight: FontWeight.bold),
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    foregroundColor: Colors.redAccent,
-                    side: const BorderSide(color: Colors.redAccent),
-                    padding: const EdgeInsets.symmetric(vertical: 12),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(12),
+              if (!_isCancelled) ...[
+                const SizedBox(width: 10),
+                Expanded(
+                  child: OutlinedButton.icon(
+                    onPressed: _confirmCancelDialog,
+                    icon: const Icon(Icons.event_busy, size: 17),
+                    label: Text(
+                      tr('Cancelar', 'Cancel'),
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    style: OutlinedButton.styleFrom(
+                      foregroundColor: Colors.redAccent,
+                      side: const BorderSide(color: Colors.redAccent),
+                      padding: const EdgeInsets.symmetric(vertical: 12),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(12),
+                      ),
                     ),
                   ),
                 ),
-              ),
+              ],
             ],
           ),
         ],
