@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -752,12 +753,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       ? const Color(0xFFFFD600)
                       : const Color(0xFF2DD4BF)),
               const SizedBox(width: 12),
-              Text(
-                  tr(
-                    'Sem alertas SOS ativos neste momento.',
-                    'No active SOS alerts at this moment.',
-                  ),
-                  style: TextStyle(color: subTextColor, fontSize: 13)),
+              Expanded(
+                child: Text(
+                    tr(
+                      'Sem alertas SOS ativos neste momento.',
+                      'No active SOS alerts at this moment.',
+                    ),
+                    style: TextStyle(color: subTextColor, fontSize: 13)),
+              ),
             ],
           ),
         ),
@@ -1010,6 +1013,195 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     ];
   }
 
+  Widget _buildWebDoctorDashboard({
+    required List<QueryDocumentSnapshot> docs,
+    required List<QueryDocumentSnapshot> sosDocs,
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    final accent =
+        isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
+
+    int predictiveRiskCount = 0;
+    for (final doc in docs) {
+      final appt = doc.data() as Map<String, dynamic>;
+      final summary = _extractClinicalSummary(appt);
+      final trend = _resolveTrendFromSummary(summary);
+      final double? glucose =
+          double.tryParse((summary['lastGlucose'] ?? '').toString());
+      final double iob =
+          double.tryParse((summary['activeInsulinUnits'] ?? '0').toString()) ??
+              0.0;
+      if (glucose != null &&
+          trend.isPredictiveHypoRisk(
+            currentGlucoseMgDl: glucose,
+            activeInsulinUnits: iob,
+          )) {
+        predictiveRiskCount++;
+      }
+    }
+
+    return Padding(
+      padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 20),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Olá, Dra. Joana 👋', 'Hello, Dra. Joana 👋'),
+                      style: TextStyle(
+                          color: mainTextColor,
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(
+                      tr(
+                        'Vista Web Clínica • ${sosDocs.length} alerta(s) SOS e ${docs.length} consulta(s) agendada(s).',
+                        'Clinical Web View • ${sosDocs.length} SOS alert(s) and ${docs.length} scheduled appointment(s).',
+                      ),
+                      style: TextStyle(color: subTextColor, fontSize: 14)),
+                ],
+              ),
+              Row(
+                children: [
+                  _buildWebStatChip(
+                    label: tr('SOS Ativos', 'Active SOS'),
+                    value: '${sosDocs.length}',
+                    valueColor: sosDocs.isNotEmpty
+                        ? (isHighContrast ? accent : Colors.redAccent)
+                        : mainTextColor,
+                    borderColor: borderColor,
+                    cardColor: cardColor,
+                    subTextColor: subTextColor,
+                  ),
+                  const SizedBox(width: 12),
+                  _buildWebStatChip(
+                    label: tr('Risco Hipo (ROC)', 'Hypo Risk (ROC)'),
+                    value: '$predictiveRiskCount',
+                    valueColor: predictiveRiskCount > 0
+                        ? (isHighContrast ? accent : Colors.amberAccent)
+                        : accent,
+                    borderColor: borderColor,
+                    cardColor: cardColor,
+                    subTextColor: subTextColor,
+                  ),
+                  const SizedBox(width: 12),
+                  _buildWebStatChip(
+                    label: tr('Consultas', 'Appointments'),
+                    value: '${docs.length}',
+                    valueColor: mainTextColor,
+                    borderColor: borderColor,
+                    cardColor: cardColor,
+                    subTextColor: subTextColor,
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 24),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(
+                  flex: 5,
+                  child: ListView(
+                    children: [
+                      Text(tr('Alertas Urgentes', 'Urgent Alerts'),
+                          style: TextStyle(
+                              color: mainTextColor,
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 12),
+                      ..._buildSosAlertWidgets(
+                        sosDocs: sosDocs,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                      ),
+                    ],
+                  ),
+                ),
+                const SizedBox(width: 24),
+                Expanded(
+                  flex: 7,
+                  child: ListView(
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                              tr('Consultas Agendadas',
+                                  'Scheduled Appointments'),
+                              style: TextStyle(
+                                  color: mainTextColor,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold)),
+                          Icon(Icons.calendar_month,
+                              color: subTextColor, size: 20),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ..._buildAppointmentWidgets(
+                        docs: docs,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildWebStatChip({
+    required String label,
+    required String value,
+    required Color valueColor,
+    required Color borderColor,
+    required Color cardColor,
+    required Color subTextColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: borderColor),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor,
+              fontSize: 18,
+              fontWeight: FontWeight.bold,
+            ),
+          ),
+          Text(
+            label,
+            style: TextStyle(color: subTextColor, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -1099,57 +1291,77 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             builder: (context, sosSnapshot) {
               final sosDocs = sosSnapshot.data?.docs ?? [];
 
-              return ListView(
-                padding: const EdgeInsets.all(16),
-                children: [
-                  Text(tr('Olá, Dra. Joana 👋', 'Hello, Dra. Joana 👋'),
-                      style: TextStyle(
-                          color: mainTextColor,
-                          fontSize: 28,
-                          fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 4),
-                  Text(
-                      tr(
-                        'Tens ${sosDocs.length} alerta(s) urgente(s) e ${docs.length} consulta(s) agendada(s).',
-                        'You have ${sosDocs.length} urgent alert(s) and ${docs.length} scheduled appointment(s).',
-                      ),
-                      style: TextStyle(color: subTextColor, fontSize: 14)),
-                  const SizedBox(height: 24),
-                  Text(tr('Alertas Urgentes', 'Urgent Alerts'),
-                      style: TextStyle(
-                          color: mainTextColor,
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 12),
-                  ..._buildSosAlertWidgets(
-                    sosDocs: sosDocs,
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    mainTextColor: mainTextColor,
-                    subTextColor: subTextColor,
-                  ),
-                  const SizedBox(height: 32),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              return LayoutBuilder(
+                builder: (context, constraints) {
+                  final bool useWebWideLayout =
+                      kIsWeb && constraints.maxWidth >= 900;
+
+                  if (useWebWideLayout) {
+                    return _buildWebDoctorDashboard(
+                      docs: docs,
+                      sosDocs: sosDocs,
+                      cardColor: cardColor,
+                      borderColor: borderColor,
+                      mainTextColor: mainTextColor,
+                      subTextColor: subTextColor,
+                    );
+                  }
+
+                  return ListView(
+                    padding: const EdgeInsets.all(16),
                     children: [
+                      Text(tr('Olá, Dra. Joana 👋', 'Hello, Dra. Joana 👋'),
+                          style: TextStyle(
+                              color: mainTextColor,
+                              fontSize: 28,
+                              fontWeight: FontWeight.bold)),
+                      const SizedBox(height: 4),
                       Text(
-                          tr('Consultas Agendadas', 'Scheduled Appointments'),
+                          tr(
+                            'Tens ${sosDocs.length} alerta(s) urgente(s) e ${docs.length} consulta(s) agendada(s).',
+                            'You have ${sosDocs.length} urgent alert(s) and ${docs.length} scheduled appointment(s).',
+                          ),
+                          style: TextStyle(color: subTextColor, fontSize: 14)),
+                      const SizedBox(height: 24),
+                      Text(tr('Alertas Urgentes', 'Urgent Alerts'),
                           style: TextStyle(
                               color: mainTextColor,
                               fontSize: 18,
                               fontWeight: FontWeight.bold)),
-                      Icon(Icons.calendar_month, color: subTextColor, size: 20),
+                      const SizedBox(height: 12),
+                      ..._buildSosAlertWidgets(
+                        sosDocs: sosDocs,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                      ),
+                      const SizedBox(height: 32),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(
+                              tr('Consultas Agendadas',
+                                  'Scheduled Appointments'),
+                              style: TextStyle(
+                                  color: mainTextColor,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold)),
+                          Icon(Icons.calendar_month,
+                              color: subTextColor, size: 20),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      ..._buildAppointmentWidgets(
+                        docs: docs,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                      ),
                     ],
-                  ),
-                  const SizedBox(height: 12),
-                  ..._buildAppointmentWidgets(
-                    docs: docs,
-                    cardColor: cardColor,
-                    borderColor: borderColor,
-                    mainTextColor: mainTextColor,
-                    subTextColor: subTextColor,
-                  ),
-                ],
+                  );
+                },
               );
             },
           );
