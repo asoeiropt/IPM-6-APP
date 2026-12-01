@@ -36,6 +36,12 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   late String _currentDate;
   late String _currentTime;
 
+  // Parâmetros terapêuticos ativos
+  late int _icRatio; // 1U por X g HC
+  late int _isf; // 1U reduz X mg/dL
+  late int _targetGlucose; // mg/dL
+  late int _basalUnits; // U/dia
+
   final List<String> _availableSlots = [
     "9:00 AM",
     "9:30 AM",
@@ -57,6 +63,19 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     super.initState();
     _currentDate = (widget.appointmentData['date'] ?? '--').toString();
     _currentTime = (widget.appointmentData['time'] ?? '--').toString();
+
+    final summary = _summary;
+    _icRatio = int.tryParse((summary['icRatio'] ?? (_isMaria ? '10' : '12'))
+            .toString()) ??
+        (_isMaria ? 10 : 12);
+    _isf =
+        int.tryParse((summary['isf'] ?? (_isMaria ? '45' : '50')).toString()) ??
+            (_isMaria ? 45 : 50);
+    _targetGlucose =
+        int.tryParse((summary['targetGlucose'] ?? '110').toString()) ?? 110;
+    _basalUnits = int.tryParse(
+            (summary['basalUnits'] ?? (_isMaria ? '22' : '18')).toString()) ??
+        (_isMaria ? 22 : 18);
   }
 
   void _resetZoom() {
@@ -531,6 +550,197 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           },
         );
       },
+    );
+  }
+
+  Future<void> _saveTherapeuticParams({
+    required int ic,
+    required int isf,
+    required int target,
+    required int basal,
+  }) async {
+    setState(() {
+      _icRatio = ic;
+      _isf = isf;
+      _targetGlucose = target;
+      _basalUnits = basal;
+    });
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(widget.docId)
+          .set({
+        'clinicalSummary': {
+          'icRatio': ic,
+          'isf': isf,
+          'targetGlucose': target,
+          'basalUnits': basal,
+        },
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      final String chatMsg = tr(
+        '💊 A Dra. Joana Sílvia atualizou o teu plano terapêutico: Rácio I:C 1U:${ic}g • ISF ${isf} mg/dL • Alvo ${target} mg/dL • Basal ${basal}U/dia.',
+        '💊 Dra. Joana Sílvia updated your therapy plan: I:C Ratio 1U:${ic}g • ISF ${isf} mg/dL • Target ${target} mg/dL • Basal ${basal}U/day.',
+      );
+
+      await FirebaseFirestore.instance.collection('chat_$_patientId').add({
+        'text': chatMsg,
+        'senderId': currentUserId.isNotEmpty ? currentUserId : 'medica_joana',
+        'timestamp': FieldValue.serverTimestamp(),
+      });
+
+      _showSuccessBanner(
+        tr('Plano terapêutico atualizado!', 'Therapy plan updated!'),
+      );
+    } catch (e) {
+      debugPrint('Erro ao guardar parâmetros terapêuticos: $e');
+    }
+  }
+
+  void _openTherapyAdjustDialog() {
+    int tempIc = _icRatio;
+    int tempIsf = _isf;
+    int tempTarget = _targetGlucose;
+    int tempBasal = _basalUnits;
+
+    final dialogBg = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final mainText = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => StatefulBuilder(
+        builder: (context, setDialogState) {
+          Widget stepperRow(
+              String label, String valueStr, VoidCallback onMinus, VoidCallback onPlus) {
+            return Padding(
+              padding: const EdgeInsets.symmetric(vertical: 8),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Expanded(
+                    child: Text(label,
+                        style: const TextStyle(
+                            color: Colors.white70, fontSize: 13.5)),
+                  ),
+                  Row(
+                    children: [
+                      IconButton(
+                        onPressed: onMinus,
+                        icon: const Icon(Icons.remove_circle_outline,
+                            color: Colors.white60, size: 22),
+                      ),
+                      SizedBox(
+                        width: 82,
+                        child: Text(
+                          valueStr,
+                          textAlign: TextAlign.center,
+                          style: TextStyle(
+                            color: _clinicalAccent,
+                            fontWeight: FontWeight.bold,
+                            fontSize: 14,
+                          ),
+                        ),
+                      ),
+                      IconButton(
+                        onPressed: onPlus,
+                        icon: Icon(Icons.add_circle_outline,
+                            color: _clinicalAccent, size: 22),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            );
+          }
+
+          return AlertDialog(
+            backgroundColor: dialogBg,
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(20),
+              side: BorderSide(
+                  color: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : Colors.white12),
+            ),
+            title: Text(
+              tr('Ajustar Parâmetros Terapêuticos',
+                  'Adjust Therapeutic Parameters'),
+              style: TextStyle(
+                  color: mainText, fontSize: 18, fontWeight: FontWeight.bold),
+            ),
+            content: SingleChildScrollView(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  stepperRow(
+                    tr('Rácio Insulina : Hidratos', 'Insulin : Carb Ratio'),
+                    '1U : ${tempIc}g',
+                    () => setDialogState(
+                        () => tempIc = (tempIc - 1).clamp(4, 30)),
+                    () => setDialogState(
+                        () => tempIc = (tempIc + 1).clamp(4, 30)),
+                  ),
+                  stepperRow(
+                    tr('Fator Sensibilidade (ISF)', 'Sensitivity Factor (ISF)'),
+                    '1U : $tempIsf',
+                    () => setDialogState(
+                        () => tempIsf = (tempIsf - 5).clamp(15, 120)),
+                    () => setDialogState(
+                        () => tempIsf = (tempIsf + 5).clamp(15, 120)),
+                  ),
+                  stepperRow(
+                    tr('Alvo Glicémico', 'Target Glucose'),
+                    '$tempTarget mg/dL',
+                    () => setDialogState(
+                        () => tempTarget = (tempTarget - 5).clamp(85, 140)),
+                    () => setDialogState(
+                        () => tempTarget = (tempTarget + 5).clamp(85, 140)),
+                  ),
+                  stepperRow(
+                    tr('Insulina Basal Diária', 'Daily Basal Insulin'),
+                    '$tempBasal U/dia',
+                    () => setDialogState(
+                        () => tempBasal = (tempBasal - 1).clamp(4, 60)),
+                    () => setDialogState(
+                        () => tempBasal = (tempBasal + 1).clamp(4, 60)),
+                  ),
+                ],
+              ),
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialogCtx),
+                child: Text(tr('Cancelar', 'Cancel'),
+                    style: const TextStyle(color: Colors.white60)),
+              ),
+              ElevatedButton(
+                onPressed: () async {
+                  HapticFeedback.mediumImpact();
+                  Navigator.pop(dialogCtx);
+                  await _saveTherapeuticParams(
+                    ic: tempIc,
+                    isf: tempIsf,
+                    target: tempTarget,
+                    basal: tempBasal,
+                  );
+                },
+                style: ElevatedButton.styleFrom(
+                  backgroundColor: _clinicalAccent,
+                  foregroundColor: Colors.black,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(12)),
+                ),
+                child: Text(
+                  tr('Guardar & Notificar', 'Save & Notify'),
+                  style: const TextStyle(fontWeight: FontWeight.bold),
+                ),
+              ),
+            ],
+          );
+        },
+      ),
     );
   }
 
@@ -1351,6 +1561,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     }
   }
 
+  // --- CARTÃO 1 DIREITA: GESTÃO DA CONSULTA ---
   Widget _buildAppointmentCard({
     required Color cardColor,
     required Color borderColor,
@@ -1382,16 +1593,16 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                 tr('Gestão da Consulta', 'Appointment Management'),
                 style: TextStyle(
                   color: mainTextColor,
-                  fontSize: 16,
+                  fontSize: 15.5,
                   fontWeight: FontWeight.bold,
                 ),
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           Text(
             '${tr('Tipo', 'Type')}: ${widget.appointmentData['type'] ?? tr('Consulta', 'Appointment')}',
-            style: TextStyle(color: mainTextColor, fontSize: 14),
+            style: TextStyle(color: mainTextColor, fontSize: 13.5),
           ),
           const SizedBox(height: 4),
           Text(
@@ -1404,14 +1615,14 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           const SizedBox(height: 4),
           Text(
             '${tr('Tendência ROC', 'ROC Trend')}: ${trendInfo.symbol} ${trendInfo.localizedLabel()} • ${tr('Hipos', 'Hypos')}: $recentHypos • ${tr('Bólus ≥15U', 'Bolus ≥15U')}: $highBolusCount',
-            style: TextStyle(color: subTextColor, fontSize: 13),
+            style: TextStyle(color: subTextColor, fontSize: 12.5),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 6),
           Text(
             '${tr('Contexto', 'Context')}: $contextNote',
-            style: TextStyle(color: mainTextColor, fontSize: 13),
+            style: TextStyle(color: mainTextColor, fontSize: 12.5),
           ),
-          const SizedBox(height: 18),
+          const SizedBox(height: 16),
           Row(
             children: [
               Expanded(
@@ -1428,7 +1639,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                         : const Color(0xFF3B82F6),
                     foregroundColor:
                         isHighContrast ? Colors.black : Colors.white,
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1447,7 +1658,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.redAccent,
                     side: const BorderSide(color: Colors.redAccent),
-                    padding: const EdgeInsets.symmetric(vertical: 13),
+                    padding: const EdgeInsets.symmetric(vertical: 12),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),
@@ -1456,6 +1667,248 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               ),
             ],
           ),
+        ],
+      ),
+    );
+  }
+
+  // --- CARTÃO 2 DIREITA: PARÂMETROS TERAPÊUTICOS ---
+  Widget _buildTherapeuticParamsCard({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    Widget paramTile(String label, String value) {
+      return Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: Colors.white.withOpacity(0.03),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white10),
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(label, style: TextStyle(color: subTextColor, fontSize: 11)),
+            const SizedBox(height: 3),
+            Text(
+              value,
+              style: TextStyle(
+                color: _clinicalAccent,
+                fontSize: 15,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+          ],
+        ),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Row(
+                children: [
+                  Icon(Icons.tune, size: 18, color: _clinicalAccent),
+                  const SizedBox(width: 8),
+                  Text(
+                    tr('Parâmetros Terapêuticos', 'Therapeutic Parameters'),
+                    style: TextStyle(
+                      color: mainTextColor,
+                      fontSize: 15.5,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                ],
+              ),
+              TextButton.icon(
+                onPressed: _openTherapyAdjustDialog,
+                icon: Icon(Icons.edit, size: 15, color: _clinicalAccent),
+                label: Text(
+                  tr('Ajustar', 'Adjust'),
+                  style: TextStyle(
+                    color: _clinicalAccent,
+                    fontSize: 12.5,
+                    fontWeight: FontWeight.bold,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: paramTile(
+                  tr('Rácio I:C', 'I:C Ratio'),
+                  '1U : ${_icRatio}g',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: paramTile(
+                  tr('Sensibilidade (ISF)', 'Sensitivity (ISF)'),
+                  '1U : $_isf mg/dL',
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Row(
+            children: [
+              Expanded(
+                child: paramTile(
+                  tr('Alvo Glicémico', 'Target Glucose'),
+                  '$_targetGlucose mg/dL',
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: paramTile(
+                  tr('Insulina Basal', 'Basal Insulin'),
+                  '$_basalUnits U/dia',
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  // --- CARTÃO 3 DIREITA: ÚLTIMOS BÓLUS & REFEIÇÕES ---
+  Widget _buildRecentEventsCard({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    final events = _isMaria
+        ? [
+            {
+              'time': '13:15',
+              'title': tr('Almoço • 65g HC', 'Lunch • 65g Carbs'),
+              'dose': '6.5 U (NovoRapid)',
+              'glucose': '142 → 168 mg/dL',
+            },
+            {
+              'time': '08:30',
+              'title': tr('Pequeno-almoço • 40g HC', 'Breakfast • 40g Carbs'),
+              'dose': '4.0 U (NovoRapid)',
+              'glucose': '118 → 148 mg/dL',
+            },
+            {
+              'time': '22:00',
+              'title': tr('Basal Noturna', 'Night Basal'),
+              'dose': '$_basalUnits U (Toujeo)',
+              'glucose': '126 mg/dL',
+            },
+          ]
+        : [
+            {
+              'time': '13:05',
+              'title': tr('Almoço • 72g HC', 'Lunch • 72g Carbs'),
+              'dose': '6.0 U (Fiasp)',
+              'glucose': '118 → 165 mg/dL',
+            },
+            {
+              'time': '08:10',
+              'title': tr('Pequeno-almoço • 48g HC', 'Breakfast • 48g Carbs'),
+              'dose': '4.0 U (Fiasp)',
+              'glucose': '104 → 130 mg/dL',
+            },
+            {
+              'time': '22:30',
+              'title': tr('Basal Noturna', 'Night Basal'),
+              'dose': '$_basalUnits U (Tresiba)',
+              'glucose': '115 mg/dL',
+            },
+          ];
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.vaccines, size: 18, color: _clinicalAccent),
+              const SizedBox(width: 8),
+              Text(
+                tr('Últimos Bólus & Refeições', 'Recent Boluses & Meals'),
+                style: TextStyle(
+                  color: mainTextColor,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          ...events.map((ev) {
+            return Padding(
+              padding: const EdgeInsets.only(bottom: 10),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: Colors.white.withOpacity(0.03),
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(color: Colors.white10),
+                ),
+                child: Row(
+                  children: [
+                    Text(
+                      ev['time']!,
+                      style: TextStyle(
+                        color: _clinicalAccent,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 12.5,
+                      ),
+                    ),
+                    const SizedBox(width: 12),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(
+                            ev['title']!,
+                            style: TextStyle(
+                              color: mainTextColor,
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                          const SizedBox(height: 2),
+                          Text(
+                            '${ev['dose']}  •  ${ev['glucose']}',
+                            style:
+                                TextStyle(color: subTextColor, fontSize: 11.5),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }),
         ],
       ),
     );
@@ -1560,6 +2013,18 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
             trendInfo: trendInfo,
             contextNote: contextNote,
           );
+          final therapyCard = _buildTherapeuticParamsCard(
+            cardColor: cardColor,
+            borderColor: borderColor,
+            mainTextColor: mainTextColor,
+            subTextColor: subTextColor,
+          );
+          final eventsCard = _buildRecentEventsCard(
+            cardColor: cardColor,
+            borderColor: borderColor,
+            mainTextColor: mainTextColor,
+            subTextColor: subTextColor,
+          );
 
           if (kIsWeb && constraints.maxWidth >= 900) {
             return Padding(
@@ -1587,6 +2052,10 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                     child: ListView(
                       children: [
                         appointmentCard,
+                        const SizedBox(height: 16),
+                        therapyCard,
+                        const SizedBox(height: 16),
+                        eventsCard,
                       ],
                     ),
                   ),
@@ -1607,6 +2076,10 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               _buildBarChartCard(),
               const SizedBox(height: 16),
               appointmentCard,
+              const SizedBox(height: 16),
+              therapyCard,
+              const SizedBox(height: 16),
+              eventsCard,
               const SizedBox(height: 32),
             ],
           );
