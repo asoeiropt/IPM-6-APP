@@ -31,8 +31,83 @@ class _ProfileTabState extends State<ProfileTab> {
     return tr('Diabetes Tipo 1', 'Type 1 Diabetes');
   }
 
-  void _handleLogout() {
+  void _confirmLogout(
+      Color cardColor, Color textColor, Color subtitleColor, Color borderColor) {
     HapticFeedback.mediumImpact();
+    showDialog(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        backgroundColor: cardColor,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+            width: 2,
+          ),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.logout_rounded,
+                color:
+                    isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+                size: 24),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('Terminar Sessão?', 'Log Out?'),
+                style: TextStyle(
+                  color: textColor,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          tr(
+            'Tens a certeza que queres sair da tua conta SmartGlycoAI?',
+            'Are you sure you want to log out of your SmartGlycoAI account?',
+          ),
+          style: TextStyle(color: subtitleColor, fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              HapticFeedback.selectionClick();
+              Navigator.pop(ctx);
+            },
+            child: Text(
+              tr('Cancelar', 'Cancel'),
+              style: TextStyle(
+                  color: subtitleColor, fontWeight: FontWeight.w600),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor:
+                  isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+              foregroundColor: isHighContrast ? Colors.black : Colors.white,
+              elevation: 0,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () {
+              Navigator.pop(ctx);
+              _executeLogout();
+            },
+            child: Text(
+              tr('Terminar Sessão', 'Log Out'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _executeLogout() {
+    HapticFeedback.heavyImpact();
     isLoggedIn = false;
     currentUserId = '';
     currentUserName = '';
@@ -314,7 +389,8 @@ class _ProfileTabState extends State<ProfileTab> {
             const SizedBox(height: 24),
 
             GestureDetector(
-              onTap: _handleLogout,
+              onTap: () => _confirmLogout(
+                  cardColor, textColor, subtitleColor, borderColor),
               child: Container(
                 width: double.infinity,
                 padding: const EdgeInsets.symmetric(vertical: 18),
