@@ -385,6 +385,171 @@ class _CareTabState extends State<CareTab> {
     );
   }
 
+  // --- FOLHA MODAL DE TENDÊNCIA GLICÉMICA (MESMO PADRÃO DO CARTÃO DE CONSULTA) ---
+  void _showHealthTrendBottomSheet() {
+    HapticFeedback.mediumImpact();
+    final bgColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final textColor = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+
+    double avgGlucose = 118.0;
+    int inRangeCount = 0;
+    if (globalGlucose.isNotEmpty) {
+      double sum = 0;
+      for (final g in globalGlucose) {
+        final val = (g['value'] as num?)?.toDouble() ?? 0.0;
+        sum += val;
+        if (val >= 70 && val <= 180) inRangeCount++;
+      }
+      avgGlucose = sum / globalGlucose.length;
+    }
+    final int tirPercent = globalGlucose.isNotEmpty
+        ? ((inRangeCount / globalGlucose.length) * 100).round()
+        : 82;
+
+    showModalBottomSheet(
+      context: context,
+      backgroundColor: bgColor,
+      shape: const RoundedRectangleBorder(
+          borderRadius: BorderRadius.vertical(top: Radius.circular(32))),
+      builder: (sheetCtx) {
+        return Padding(
+          padding: const EdgeInsets.all(24.0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                    width: 40,
+                    height: 4,
+                    decoration: BoxDecoration(
+                        color: Colors.white24,
+                        borderRadius: BorderRadius.circular(2))),
+              ),
+              const SizedBox(height: 24),
+              Text(tr('Resumo de Tendência Glicémica', 'Health Trend Summary'),
+                  style: TextStyle(
+                      color: textColor,
+                      fontSize: 22,
+                      fontWeight: FontWeight.bold)),
+              const SizedBox(height: 8),
+              Text(
+                  tr(
+                    'Indicadores recentes prontos a partilhar com a Dra. Joana.',
+                    'Recent glycemic indicators ready to share with Dra. Joana.',
+                  ),
+                  style: TextStyle(
+                      color: isHighContrast ? Colors.white : Colors.white54,
+                      fontSize: 14)),
+              const SizedBox(height: 24),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isHighContrast
+                            ? Colors.transparent
+                            : Colors.white.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.white12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('Glicemia Média', 'Average Glucose'),
+                              style: TextStyle(
+                                  color: isHighContrast
+                                      ? Colors.white
+                                      : Colors.white60,
+                                  fontSize: 12)),
+                          const SizedBox(height: 6),
+                          Text('${avgGlucose.toStringAsFixed(0)} mg/dL',
+                              style: TextStyle(
+                                  color: textColor,
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Container(
+                      padding: const EdgeInsets.all(16),
+                      decoration: BoxDecoration(
+                        color: isHighContrast
+                            ? Colors.transparent
+                            : Colors.white.withOpacity(0.05),
+                        borderRadius: BorderRadius.circular(16),
+                        border: Border.all(
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.white12),
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Text(tr('Tempo no Alvo', 'Time in Range'),
+                              style: TextStyle(
+                                  color: isHighContrast
+                                      ? Colors.white
+                                      : Colors.white60,
+                                  fontSize: 12)),
+                          const SizedBox(height: 6),
+                          Text('$tirPercent% (70–180)',
+                              style: TextStyle(
+                                  color: isHighContrast
+                                      ? const Color(0xFFFFD600)
+                                      : const Color(0xFF2DD4BF),
+                                  fontSize: 20,
+                                  fontWeight: FontWeight.bold)),
+                        ],
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 28),
+              SizedBox(
+                width: double.infinity,
+                child: ElevatedButton.icon(
+                  onPressed: () {
+                    Navigator.pop(sheetCtx);
+                    Navigator.push(
+                      context,
+                      MaterialPageRoute(
+                          builder: (context) => const TrendsScreen()),
+                    );
+                  },
+                  icon: const Icon(Icons.analytics_outlined),
+                  label: Text(
+                    tr('Abrir Relatório Completo', 'Open Full Report'),
+                    style: const TextStyle(
+                        fontSize: 16, fontWeight: FontWeight.bold),
+                  ),
+                  style: ElevatedButton.styleFrom(
+                    backgroundColor: isHighContrast
+                        ? const Color(0xFFFFD600)
+                        : const Color(0xFF2DD4BF),
+                    foregroundColor: Colors.black,
+                    padding: const EdgeInsets.symmetric(vertical: 16),
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(20)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+            ],
+          ),
+        );
+      },
+    );
+  }
+
   // ==============================================================
   // CALENDÁRIO INTERATIVO (MARCAR / REMARCAR / CANCELAR CONSULTA)
   // ==============================================================
@@ -766,6 +931,21 @@ class _CareTabState extends State<CareTab> {
     );
   }
 
+  Widget _buildCardActionBadge() {
+    return Container(
+      padding: const EdgeInsets.all(6),
+      decoration: BoxDecoration(
+        color: isHighContrast ? const Color(0xFFFFD600) : Colors.black,
+        shape: BoxShape.circle,
+      ),
+      child: Icon(
+        Icons.arrow_forward_ios,
+        color: isHighContrast ? Colors.black : Colors.white,
+        size: 14,
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -1073,7 +1253,7 @@ class _CareTabState extends State<CareTab> {
               ),
               const SizedBox(height: 16),
 
-              // --- CARTÕES QUADRADOS ---
+              // --- CARTÕES QUADRADOS (COMPORTAMENTO UNIFORMIZADO) ---
               Row(
                 children: [
                   Expanded(
@@ -1112,19 +1292,7 @@ class _CareTabState extends State<CareTab> {
                                         ? const Color(0xFFFFD600)
                                         : Colors.white,
                                     size: 26),
-                                Container(
-                                  padding: const EdgeInsets.all(6),
-                                  decoration: BoxDecoration(
-                                      color: isHighContrast
-                                          ? const Color(0xFFFFD600)
-                                          : Colors.black,
-                                      shape: BoxShape.circle),
-                                  child: Icon(Icons.arrow_forward_ios,
-                                      color: isHighContrast
-                                          ? Colors.black
-                                          : Colors.white,
-                                      size: 14),
-                                )
+                                _buildCardActionBadge(),
                               ],
                             ),
                             const Spacer(),
@@ -1155,13 +1323,7 @@ class _CareTabState extends State<CareTab> {
                   const SizedBox(width: 16),
                   Expanded(
                     child: GestureDetector(
-                      onTap: () {
-                        HapticFeedback.lightImpact();
-                        Navigator.push(
-                            context,
-                            MaterialPageRoute(
-                                builder: (context) => const TrendsScreen()));
-                      },
+                      onTap: _showHealthTrendBottomSheet,
                       child: Container(
                         height: 160,
                         padding: const EdgeInsets.all(16),
@@ -1186,11 +1348,17 @@ class _CareTabState extends State<CareTab> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
-                            Icon(Icons.ios_share_rounded,
-                                color: isHighContrast
-                                    ? const Color(0xFFFFD600)
-                                    : Colors.white,
-                                size: 26),
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                Icon(Icons.ios_share_rounded,
+                                    color: isHighContrast
+                                        ? const Color(0xFFFFD600)
+                                        : Colors.white,
+                                    size: 26),
+                                _buildCardActionBadge(),
+                              ],
+                            ),
                             const Spacer(),
                             Row(
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1224,7 +1392,7 @@ class _CareTabState extends State<CareTab> {
                                     fontSize: 15,
                                     fontWeight: FontWeight.bold)),
                             const SizedBox(height: 2),
-                            Text(tr('Ver Relatório', 'Share Report'),
+                            Text(tr('Ver Resumo', 'View Summary'),
                                 style: TextStyle(
                                     color: isHighContrast
                                         ? Colors.white
