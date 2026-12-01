@@ -275,19 +275,19 @@ class _HomeTabState extends State<HomeTab> {
               ),
               const SizedBox(height: 12),
 
-              // --- CARTÃO DE PREVISÃO IA (GLASS NO IPHONE) ---
+              // --- CARTÃO DE PREVISÃO IA (DESTAQUE PRIMÁRIO) ---
               _buildGlassOrSolidWrapper(
                 borderRadius: 14,
                 tintColors: [
-                  chartForecastColor.withOpacity(0.16),
-                  chartForecastColor.withOpacity(0.06),
+                  chartForecastColor.withOpacity(0.18),
+                  chartForecastColor.withOpacity(0.08),
                 ],
-                solidColor: isHighContrast ? Colors.black : chartForecastColor.withOpacity(0.1),
+                solidColor: isHighContrast ? Colors.black : chartForecastColor.withOpacity(0.12),
                 borderColor: isHighContrast
                     ? Colors.white
                     : (isIosLiquidGlass
                         ? Colors.white.withOpacity(0.25)
-                        : chartForecastColor.withOpacity(0.3)),
+                        : chartForecastColor.withOpacity(0.35)),
                 padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -304,39 +304,34 @@ class _HomeTabState extends State<HomeTab> {
                   ],
                 ),
               ),
-              const SizedBox(height: 30),
+              const SizedBox(height: 28),
 
+              // --- CARTÕES SECUNDÁRIOS COM SUPERFÍCIE COESA ---
               GridView.count(
                 crossAxisCount: 2,
                 crossAxisSpacing: 12,
                 mainAxisSpacing: 12,
                 shrinkWrap: true,
                 physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.1,
+                childAspectRatio: 1.15,
                 children: [
-                  _buildGradientCard(
+                  _buildMetricCard(
                     title: tr('Tempo no Alvo', 'Time in Range'),
                     value: '82%',
                     subtitle: '70–180 mg/dL',
                     icon: Icons.access_time,
-                    gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF387A76), Color(0xFF285455)]),
+                    accentColor: const Color(0xFF2DD4BF),
                     onTap: () {
                       Navigator.push(
                           context, MaterialPageRoute(builder: (context) => const TrendsScreen()));
                     },
                   ),
-                  _buildGradientCard(
+                  _buildMetricCard(
                     title: tr('Insulina Ativa', 'Active Insulin'),
                     value: '$_currentIOB U',
                     subtitle: tr('IOB dos registos', 'IOB based on logs'),
                     icon: Icons.water_drop_outlined,
-                    gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFE45C96), Color(0xFFB52B65)]),
+                    accentColor: const Color(0xFFF43F5E),
                     onTap: () {
                       Navigator.push(context,
                               MaterialPageRoute(builder: (context) => const MedicationScreen()))
@@ -345,29 +340,23 @@ class _HomeTabState extends State<HomeTab> {
                       });
                     },
                   ),
-                  _buildGradientCard(
+                  _buildMetricCard(
                     title: tr('Atividade', 'Activity'),
                     value: '4,280',
                     subtitle: tr('passos', 'steps'),
                     icon: Icons.local_fire_department,
-                    gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFF3B6EEA), Color(0xFF1E45A8)]),
+                    accentColor: const Color(0xFF3B82F6),
                     onTap: () {
                       Navigator.push(context,
                           MaterialPageRoute(builder: (context) => const ActivityScreen()));
                     },
                   ),
-                  _buildGradientCard(
+                  _buildMetricCard(
                     title: tr('Relatório Semanal', 'Weekly Report'),
                     value: tr('Análise', 'Insights'),
                     subtitle: tr('& padrões', '& patterns'),
                     icon: Icons.insert_drive_file_outlined,
-                    gradient: const LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [Color(0xFFD29C46), Color(0xFF9E6B22)]),
+                    accentColor: const Color(0xFFF59E0B),
                     onTap: () {
                       Navigator.push(
                           context, MaterialPageRoute(builder: (context) => const ReportScreen()));
@@ -377,7 +366,7 @@ class _HomeTabState extends State<HomeTab> {
               ),
               const SizedBox(height: 16),
 
-              // --- CARTÃO PRÓXIMA MEDICAÇÃO (GLASS NO IPHONE) ---
+              // --- CARTÃO PRÓXIMA MEDICAÇÃO ---
               GestureDetector(
                 onTap: () {
                   Navigator.push(
@@ -386,32 +375,31 @@ class _HomeTabState extends State<HomeTab> {
                 child: _buildGlassOrSolidWrapper(
                   borderRadius: 24,
                   tintColors: [
-                    const Color(0xFF5A449A).withOpacity(0.45),
-                    const Color(0xFF3D277A).withOpacity(0.25),
+                    const Color(0xFF3B82F6).withOpacity(0.18),
+                    const Color(0xFF141923).withOpacity(0.85),
                   ],
-                  gradient: isHighContrast
-                      ? null
-                      : const LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [Color(0xFF5A449A), Color(0xFF3D277A)]),
-                  solidColor: Colors.black,
+                  solidColor: const Color(0xFF141923),
                   borderColor: isHighContrast
                       ? const Color(0xFFFFD600)
-                      : Colors.white.withOpacity(0.25),
+                      : Colors.white.withOpacity(0.08),
                   padding: const EdgeInsets.all(20),
                   child: Row(
                     children: [
                       Container(
                         padding: const EdgeInsets.all(12),
                         decoration: BoxDecoration(
-                          color: isHighContrast ? Colors.transparent : Colors.white.withOpacity(0.1),
+                          color: isHighContrast
+                              ? Colors.transparent
+                              : const Color(0xFF3B82F6).withOpacity(0.15),
                           shape: BoxShape.circle,
-                          border:
-                              isHighContrast ? Border.all(color: const Color(0xFFFFD600)) : null,
+                          border: isHighContrast
+                              ? Border.all(color: const Color(0xFFFFD600))
+                              : null,
                         ),
                         child: Icon(Icons.medication_outlined,
-                            color: isHighContrast ? const Color(0xFFFFD600) : Colors.white,
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : const Color(0xFF60A5FA),
                             size: 24),
                       ),
                       const SizedBox(width: 16),
@@ -429,18 +417,24 @@ class _HomeTabState extends State<HomeTab> {
                                 style: TextStyle(color: subTextColor, fontSize: 14)),
                             const SizedBox(height: 2),
                             Text(tr('Hoje • 8:00 AM', 'Today • 8:00 AM'),
-                                style: TextStyle(color: subTextColor, fontSize: 12)),
+                                style: TextStyle(
+                                    color: isHighContrast ? Colors.white : Colors.white54,
+                                    fontSize: 12)),
                           ],
                         ),
                       ),
                       Container(
                         padding: const EdgeInsets.all(8),
                         decoration: BoxDecoration(
-                          color: isHighContrast ? Colors.transparent : Colors.black.withOpacity(0.3),
+                          color: isHighContrast
+                              ? Colors.transparent
+                              : Colors.white.withOpacity(0.06),
                           shape: BoxShape.circle,
                           border: isHighContrast ? Border.all(color: Colors.white) : null,
                         ),
-                        child: const Icon(Icons.chevron_right, color: Colors.white, size: 20),
+                        child: Icon(Icons.chevron_right,
+                            color: isHighContrast ? const Color(0xFFFFD600) : Colors.white70,
+                            size: 20),
                       )
                     ],
                   ),
@@ -455,7 +449,7 @@ class _HomeTabState extends State<HomeTab> {
   }
 
   /// Aplica vidro translúcido tingido APENAS no iPhone (isIosLiquidGlass),
-  /// mantendo exatamente o design sólido/gradiente no Android, Web e Alto Contraste.
+  /// mantendo exatamente o design sólido no Android, Web e Alto Contraste.
   Widget _buildGlassOrSolidWrapper({
     required Widget child,
     required double borderRadius,
@@ -475,7 +469,7 @@ class _HomeTabState extends State<HomeTab> {
           borderRadius: BorderRadius.circular(borderRadius),
           border: isHighContrast
               ? Border.all(color: const Color(0xFFFFD600), width: 2)
-              : (borderColor != null && gradient == null
+              : (borderColor != null
                   ? Border.all(color: borderColor, width: 1)
                   : null),
         ),
@@ -498,7 +492,7 @@ class _HomeTabState extends State<HomeTab> {
               colors: tintColors,
             ),
             border: Border.all(
-              color: Colors.white.withOpacity(0.25),
+              color: Colors.white.withOpacity(0.22),
               width: 1.2,
             ),
           ),
@@ -508,25 +502,27 @@ class _HomeTabState extends State<HomeTab> {
     );
   }
 
-  Widget _buildGradientCard(
-      {required String title,
-      required String value,
-      required String subtitle,
-      required IconData icon,
-      required Gradient gradient,
-      VoidCallback? onTap}) {
-    final List<Color> gradColors =
-        gradient is LinearGradient ? gradient.colors : [const Color(0xFF3B82F6), const Color(0xFF1E45A8)];
+  Widget _buildMetricCard({
+    required String title,
+    required String value,
+    required String subtitle,
+    required IconData icon,
+    required Color accentColor,
+    VoidCallback? onTap,
+  }) {
+    final Color effectiveAccent =
+        isHighContrast ? const Color(0xFFFFD600) : accentColor;
 
     return GestureDetector(
       onTap: onTap,
       child: _buildGlassOrSolidWrapper(
         borderRadius: 20,
         tintColors: [
-          gradColors.first.withOpacity(0.45),
-          gradColors.last.withOpacity(0.22),
+          const Color(0xFF141923).withOpacity(0.85),
+          const Color(0xFF090C10).withOpacity(0.75),
         ],
-        gradient: gradient,
+        solidColor: const Color(0xFF141923),
+        borderColor: Colors.white.withOpacity(0.06),
         padding: const EdgeInsets.all(16),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -535,10 +531,21 @@ class _HomeTabState extends State<HomeTab> {
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Icon(icon,
-                    color: isHighContrast ? const Color(0xFFFFD600) : Colors.white, size: 20),
+                Container(
+                  padding: const EdgeInsets.all(8),
+                  decoration: BoxDecoration(
+                    color: isHighContrast
+                        ? Colors.transparent
+                        : effectiveAccent.withOpacity(0.14),
+                    borderRadius: BorderRadius.circular(10),
+                    border: isHighContrast
+                        ? Border.all(color: effectiveAccent)
+                        : null,
+                  ),
+                  child: Icon(icon, color: effectiveAccent, size: 18),
+                ),
                 Icon(Icons.chevron_right,
-                    color: isHighContrast ? Colors.white : Colors.white54, size: 18),
+                    color: isHighContrast ? Colors.white : Colors.white38, size: 18),
               ],
             ),
             Column(
@@ -546,17 +553,19 @@ class _HomeTabState extends State<HomeTab> {
               children: [
                 Text(title,
                     style: TextStyle(
-                        color: isHighContrast ? const Color(0xFFFFD600) : Colors.white,
+                        color: isHighContrast ? const Color(0xFFFFD600) : Colors.white70,
                         fontSize: 13,
                         fontWeight: FontWeight.w500)),
                 const SizedBox(height: 4),
                 Text(value,
-                    style: const TextStyle(
-                        color: Colors.white, fontSize: 24, fontWeight: FontWeight.bold)),
+                    style: TextStyle(
+                        color: isHighContrast ? const Color(0xFFFFD600) : Colors.white,
+                        fontSize: 23,
+                        fontWeight: FontWeight.bold)),
                 const SizedBox(height: 2),
                 Text(subtitle,
                     style: TextStyle(
-                        color: isHighContrast ? Colors.white : Colors.white70, fontSize: 12)),
+                        color: isHighContrast ? Colors.white : Colors.white54, fontSize: 12)),
               ],
             )
           ],
