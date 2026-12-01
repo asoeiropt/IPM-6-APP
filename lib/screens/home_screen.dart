@@ -30,7 +30,20 @@ class _HomeTabState extends State<HomeTab> {
   @override
   void initState() {
     super.initState();
+    appDataVersion.addListener(_onAppDataChanged);
     _refreshData();
+  }
+
+  @override
+  void dispose() {
+    appDataVersion.removeListener(_onAppDataChanged);
+    super.dispose();
+  }
+
+  void _onAppDataChanged() {
+    if (mounted) {
+      _refreshData();
+    }
   }
 
   void _refreshData() {
