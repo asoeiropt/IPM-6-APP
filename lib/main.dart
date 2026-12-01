@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:workmanager/workmanager.dart';
 import 'package:flutter_local_notifications/flutter_local_notifications.dart';
@@ -6,6 +7,7 @@ import 'package:firebase_messaging/firebase_messaging.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'app_data.dart';
 import 'fcm_notification_service.dart';
+import 'firebase_options.dart';
 import 'startup_screens.dart';
 
 @pragma('vm:entry-point')
@@ -69,9 +71,13 @@ Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
 
   try {
-    // Lê automaticamente o android/app/google-services.json (e GoogleService-Info.plist no iOS)
-    await Firebase.initializeApp().timeout(const Duration(seconds: 5));
-    FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    await Firebase.initializeApp(
+      options: DefaultFirebaseOptions.currentPlatform,
+    ).timeout(const Duration(seconds: 5));
+
+    if (!kIsWeb) {
+      FirebaseMessaging.onBackgroundMessage(firebaseMessagingBackgroundHandler);
+    }
     debugPrint("✅ FIREBASE LIGADO COM SUCESSO!");
   } catch (e) {
     debugPrint("⚠️ Erro ou timeout ao iniciar Firebase: $e");
@@ -91,6 +97,8 @@ Future<void> _initBackgroundServices() async {
   } catch (e) {
     debugPrint("⚠️ Erro ao iniciar FCM: $e");
   }
+
+  if (kIsWeb) return;
 
   try {
     await Workmanager().initialize(
