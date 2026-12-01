@@ -729,6 +729,287 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     );
   }
 
+  List<Widget> _buildSosAlertWidgets({
+    required List<QueryDocumentSnapshot> sosDocs,
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    if (sosDocs.isEmpty) {
+      return [
+        Container(
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.check_circle_outline,
+                  color: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : const Color(0xFF2DD4BF)),
+              const SizedBox(width: 12),
+              Text(
+                  tr(
+                    'Sem alertas SOS ativos neste momento.',
+                    'No active SOS alerts at this moment.',
+                  ),
+                  style: TextStyle(color: subTextColor, fontSize: 13)),
+            ],
+          ),
+        ),
+      ];
+    }
+
+    return sosDocs.map((sosDoc) {
+      final sos = sosDoc.data() as Map<String, dynamic>;
+      final String pName =
+          (sos['patientName'] ?? tr('Paciente', 'Patient')).toString();
+      final String pId = (sos['patientId'] ?? sosDoc.id).toString();
+      final String pInitials = (sos['initials'] ?? 'P').toString();
+      final String glucose = (sos['glucose'] ?? '---').toString();
+
+      return Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isHighContrast
+              ? Colors.black
+              : Colors.redAccent.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+              color: isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+              width: 2),
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              padding: const EdgeInsets.all(10),
+              decoration: const BoxDecoration(
+                  color: Colors.redAccent, shape: BoxShape.circle),
+              child: const Icon(Icons.sos, color: Colors.white, size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Text(pName,
+                          style: TextStyle(
+                              color: mainTextColor,
+                              fontSize: 16,
+                              fontWeight: FontWeight.bold)),
+                      GestureDetector(
+                        onTap: () async {
+                          await FirebaseFirestore.instance
+                              .collection('sos_alerts')
+                              .doc(sosDoc.id)
+                              .update({'active': false});
+                        },
+                        child: Text(tr('Resolver', 'Resolve'),
+                            style: TextStyle(
+                                color: isHighContrast
+                                    ? Colors.white
+                                    : Colors.redAccent,
+                                fontSize: 12,
+                                fontWeight: FontWeight.bold)),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                      tr(
+                        'Glicemia a $glucose mg/dL. O paciente acionou o SOS no Care Hub.',
+                        'Glucose at $glucose mg/dL. The patient triggered SOS in Care Hub.',
+                      ),
+                      style: TextStyle(
+                          color: subTextColor, fontSize: 13, height: 1.4)),
+                  const SizedBox(height: 16),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            HapticFeedback.heavyImpact();
+                            ScaffoldMessenger.of(context).showSnackBar(
+                              SnackBar(
+                                content: Text(tr(
+                                  '📞 A iniciar chamada de emergência para $pName...',
+                                  '📞 Starting emergency call to $pName...',
+                                )),
+                              ),
+                            );
+                          },
+                          icon: const Icon(Icons.call, size: 18),
+                          label: Text(tr('Ligar', 'Call'),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.redAccent,
+                            foregroundColor:
+                                isHighContrast ? Colors.black : Colors.white,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12)),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: ElevatedButton.icon(
+                          onPressed: () {
+                            HapticFeedback.lightImpact();
+                            Navigator.push(
+                                context,
+                                MaterialPageRoute(
+                                    builder: (_) => DoctorChatScreen(
+                                          patientName: pName,
+                                          patientInitials: pInitials,
+                                          patientId: pId,
+                                          initialMessages: const [],
+                                        )));
+                          },
+                          icon:
+                              const Icon(Icons.chat_bubble_outline, size: 18),
+                          label: Text(tr('Chat SOS', 'SOS Chat'),
+                              style:
+                                  const TextStyle(fontWeight: FontWeight.bold)),
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: isHighContrast
+                                ? Colors.black
+                                : Colors.redAccent.withOpacity(0.15),
+                            foregroundColor: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.redAccent,
+                            elevation: 0,
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                              side: BorderSide(
+                                  color: isHighContrast
+                                      ? const Color(0xFFFFD600)
+                                      : Colors.redAccent.withOpacity(0.5)),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                ],
+              ),
+            )
+          ],
+        ),
+      );
+    }).toList();
+  }
+
+  List<Widget> _buildAppointmentWidgets({
+    required List<QueryDocumentSnapshot> docs,
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    if (docs.isEmpty) {
+      return [
+        Text(tr('Sem consultas agendadas.', 'No scheduled appointments.'),
+            style: TextStyle(color: subTextColor)),
+      ];
+    }
+
+    return [
+      ...docs.map((doc) {
+        final appt = doc.data() as Map<String, dynamic>;
+        final docId = doc.id;
+        final summary = _extractClinicalSummary(appt);
+        final trendInfo = _resolveTrendFromSummary(summary);
+
+        Color statusColor = const Color(0xFF2DD4BF);
+        if (appt['initials'] == 'MS') {
+          statusColor = const Color(0xFFE81CFF);
+        }
+
+        final String dateLabel =
+            appt['date'] != null ? ' • ${appt['date']}' : '';
+
+        final String tirStr =
+            summary['tirPercent'] != null ? 'TIR ${summary['tirPercent']}%' : '';
+        final int hypos =
+            int.tryParse((summary['recentHypos'] ?? '0').toString()) ?? 0;
+        final int highBolus =
+            int.tryParse((summary['highBolusCount'] ?? '0').toString()) ?? 0;
+        final String ctxShort = (summary['contextNote'] ?? '').toString();
+        final String trendPill = summary['lastGlucose'] != null
+            ? '${summary['lastGlucose']} mg/dL ${trendInfo.symbol}'
+            : trendInfo.symbol;
+
+        final List<String> pills = [
+          trendPill,
+          if (tirStr.isNotEmpty) tirStr,
+          if (hypos > 0) tr('$hypos hypo(s)', '$hypos hypo(s)'),
+          if (highBolus > 0)
+            tr('$highBolus bólus ≥15U', '$highBolus bolus ≥15U'),
+          if (ctxShort.isNotEmpty) ctxShort,
+        ];
+
+        return _buildPatientSlot(
+          time: appt['time'] ?? '9:30 AM',
+          patientName: appt['patientName'] ?? tr('Paciente', 'Patient'),
+          type:
+              '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
+          summaryPills: pills,
+          statusColor: statusColor,
+          isCompleted: appt['isCompleted'] ?? false,
+          cardColor: cardColor,
+          borderColor: borderColor,
+          mainTextColor: mainTextColor,
+          subTextColor: subTextColor,
+          onCardTapped: () => _showCalendarBottomSheet(docId, appt),
+          onChatTapped: () => _openPatientChat(docId, appt),
+        );
+      }),
+      const SizedBox(height: 12),
+      Container(
+        margin: const EdgeInsets.only(bottom: 12),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: isHighContrast
+              ? Colors.transparent
+              : Colors.white.withOpacity(0.02),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: borderColor, style: BorderStyle.solid),
+        ),
+        child: Row(
+          children: [
+            SizedBox(
+              width: 70,
+              child: Text('2:30 PM',
+                  style: TextStyle(
+                      color: subTextColor, fontWeight: FontWeight.bold)),
+            ),
+            Container(
+                width: 2,
+                height: 30,
+                color: borderColor,
+                margin: const EdgeInsets.symmetric(horizontal: 12)),
+            Text(tr('Slot Livre', 'Free Slot'),
+                style: TextStyle(
+                    color: subTextColor, fontStyle: FontStyle.italic)),
+          ],
+        ),
+      ),
+    ];
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -840,202 +1121,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                           fontSize: 18,
                           fontWeight: FontWeight.bold)),
                   const SizedBox(height: 12),
-                  if (sosDocs.isEmpty)
-                    Container(
-                      padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: cardColor,
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(color: borderColor),
-                      ),
-                      child: Row(
-                        children: [
-                          Icon(Icons.check_circle_outline,
-                              color: isHighContrast
-                                  ? const Color(0xFFFFD600)
-                                  : const Color(0xFF2DD4BF)),
-                          const SizedBox(width: 12),
-                          Text(
-                              tr(
-                                'Sem alertas SOS ativos neste momento.',
-                                'No active SOS alerts at this moment.',
-                              ),
-                              style:
-                                  TextStyle(color: subTextColor, fontSize: 13)),
-                        ],
-                      ),
-                    )
-                  else
-                    ...sosDocs.map((sosDoc) {
-                      final sos = sosDoc.data() as Map<String, dynamic>;
-                      final String pName =
-                          (sos['patientName'] ?? tr('Paciente', 'Patient'))
-                              .toString();
-                      final String pId =
-                          (sos['patientId'] ?? sosDoc.id).toString();
-                      final String pInitials =
-                          (sos['initials'] ?? 'P').toString();
-                      final String glucose =
-                          (sos['glucose'] ?? '---').toString();
-
-                      return Container(
-                        margin: const EdgeInsets.only(bottom: 12),
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isHighContrast
-                              ? Colors.black
-                              : Colors.redAccent.withOpacity(0.1),
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                              color: isHighContrast
-                                  ? const Color(0xFFFFD600)
-                                  : Colors.redAccent,
-                              width: 2),
-                        ),
-                        child: Row(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Container(
-                              padding: const EdgeInsets.all(10),
-                              decoration: const BoxDecoration(
-                                  color: Colors.redAccent,
-                                  shape: BoxShape.circle),
-                              child: const Icon(Icons.sos,
-                                  color: Colors.white, size: 24),
-                            ),
-                            const SizedBox(width: 16),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Row(
-                                    mainAxisAlignment:
-                                        MainAxisAlignment.spaceBetween,
-                                    children: [
-                                      Text(pName,
-                                          style: TextStyle(
-                                              color: mainTextColor,
-                                              fontSize: 16,
-                                              fontWeight: FontWeight.bold)),
-                                      GestureDetector(
-                                        onTap: () async {
-                                          await FirebaseFirestore.instance
-                                              .collection('sos_alerts')
-                                              .doc(sosDoc.id)
-                                              .update({'active': false});
-                                        },
-                                        child: Text(
-                                            tr('Resolver', 'Resolve'),
-                                            style: TextStyle(
-                                                color: isHighContrast
-                                                    ? Colors.white
-                                                    : Colors.redAccent,
-                                                fontSize: 12,
-                                                fontWeight: FontWeight.bold)),
-                                      ),
-                                    ],
-                                  ),
-                                  const SizedBox(height: 4),
-                                  Text(
-                                      tr(
-                                        'Glicemia a $glucose mg/dL. O paciente acionou o SOS no Care Hub.',
-                                        'Glucose at $glucose mg/dL. The patient triggered SOS in Care Hub.',
-                                      ),
-                                      style: TextStyle(
-                                          color: subTextColor,
-                                          fontSize: 13,
-                                          height: 1.4)),
-                                  const SizedBox(height: 16),
-                                  Row(
-                                    children: [
-                                      Expanded(
-                                        child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            HapticFeedback.heavyImpact();
-                                            ScaffoldMessenger.of(context)
-                                                .showSnackBar(
-                                              SnackBar(
-                                                content: Text(tr(
-                                                  '📞 A iniciar chamada de emergência para $pName...',
-                                                  '📞 Starting emergency call to $pName...',
-                                                )),
-                                              ),
-                                            );
-                                          },
-                                          icon:
-                                              const Icon(Icons.call, size: 18),
-                                          label: Text(tr('Ligar', 'Call'),
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.bold)),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: isHighContrast
-                                                ? const Color(0xFFFFD600)
-                                                : Colors.redAccent,
-                                            foregroundColor: isHighContrast
-                                                ? Colors.black
-                                                : Colors.white,
-                                            elevation: 0,
-                                            shape: RoundedRectangleBorder(
-                                                borderRadius:
-                                                    BorderRadius.circular(12)),
-                                          ),
-                                        ),
-                                      ),
-                                      const SizedBox(width: 12),
-                                      Expanded(
-                                        child: ElevatedButton.icon(
-                                          onPressed: () {
-                                            HapticFeedback.lightImpact();
-                                            Navigator.push(
-                                                context,
-                                                MaterialPageRoute(
-                                                    builder: (_) =>
-                                                        DoctorChatScreen(
-                                                          patientName: pName,
-                                                          patientInitials:
-                                                              pInitials,
-                                                          patientId: pId,
-                                                          initialMessages:
-                                                              const [],
-                                                        )));
-                                          },
-                                          icon: const Icon(
-                                              Icons.chat_bubble_outline,
-                                              size: 18),
-                                          label: Text(
-                                              tr('Chat SOS', 'SOS Chat'),
-                                              style: const TextStyle(
-                                                  fontWeight: FontWeight.bold)),
-                                          style: ElevatedButton.styleFrom(
-                                            backgroundColor: isHighContrast
-                                                ? Colors.black
-                                                : Colors.redAccent
-                                                    .withOpacity(0.15),
-                                            foregroundColor: isHighContrast
-                                                ? const Color(0xFFFFD600)
-                                                : Colors.redAccent,
-                                            elevation: 0,
-                                            shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(12),
-                                              side: BorderSide(
-                                                  color: isHighContrast
-                                                      ? const Color(0xFFFFD600)
-                                                      : Colors.redAccent
-                                                          .withOpacity(0.5)),
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-                                    ],
-                                  )
-                                ],
-                              ),
-                            )
-                          ],
-                        ),
-                      );
-                    }),
+                  ..._buildSosAlertWidgets(
+                    sosDocs: sosDocs,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    mainTextColor: mainTextColor,
+                    subTextColor: subTextColor,
+                  ),
                   const SizedBox(height: 32),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
@@ -1050,100 +1142,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                     ],
                   ),
                   const SizedBox(height: 12),
-                  if (docs.isEmpty)
-                    Text(
-                        tr('Sem consultas agendadas.',
-                            'No scheduled appointments.'),
-                        style: TextStyle(color: subTextColor))
-                  else
-                    ...docs.map((doc) {
-                      final appt = doc.data() as Map<String, dynamic>;
-                      final docId = doc.id;
-                      final summary = _extractClinicalSummary(appt);
-                      final trendInfo = _resolveTrendFromSummary(summary);
-
-                      Color statusColor = const Color(0xFF2DD4BF);
-                      if (appt['initials'] == 'MS') {
-                        statusColor = const Color(0xFFE81CFF);
-                      }
-
-                      final String dateLabel =
-                          appt['date'] != null ? ' • ${appt['date']}' : '';
-
-                      final String tirStr = summary['tirPercent'] != null
-                          ? 'TIR ${summary['tirPercent']}%'
-                          : '';
-                      final int hypos = int.tryParse(
-                              (summary['recentHypos'] ?? '0').toString()) ??
-                          0;
-                      final int highBolus = int.tryParse(
-                              (summary['highBolusCount'] ?? '0').toString()) ??
-                          0;
-                      final String ctxShort =
-                          (summary['contextNote'] ?? '').toString();
-                      final String trendPill = summary['lastGlucose'] != null
-                          ? '${summary['lastGlucose']} mg/dL ${trendInfo.symbol}'
-                          : trendInfo.symbol;
-
-                      final List<String> pills = [
-                        trendPill,
-                        if (tirStr.isNotEmpty) tirStr,
-                        if (hypos > 0) tr('$hypos hypo(s)', '$hypos hypo(s)'),
-                        if (highBolus > 0)
-                          tr('$highBolus bólus ≥15U', '$highBolus bolus ≥15U'),
-                        if (ctxShort.isNotEmpty) ctxShort,
-                      ];
-
-                      return _buildPatientSlot(
-                        time: appt['time'] ?? '9:30 AM',
-                        patientName:
-                            appt['patientName'] ?? tr('Paciente', 'Patient'),
-                        type:
-                            '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
-                        summaryPills: pills,
-                        statusColor: statusColor,
-                        isCompleted: appt['isCompleted'] ?? false,
-                        cardColor: cardColor,
-                        borderColor: borderColor,
-                        mainTextColor: mainTextColor,
-                        subTextColor: subTextColor,
-                        onCardTapped: () =>
-                            _showCalendarBottomSheet(docId, appt),
-                        onChatTapped: () => _openPatientChat(docId, appt),
-                      );
-                    }),
-                  const SizedBox(height: 12),
-                  Container(
-                    margin: const EdgeInsets.only(bottom: 12),
-                    padding: const EdgeInsets.all(16),
-                    decoration: BoxDecoration(
-                      color: isHighContrast
-                          ? Colors.transparent
-                          : Colors.white.withOpacity(0.02),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                          color: borderColor, style: BorderStyle.solid),
-                    ),
-                    child: Row(
-                      children: [
-                        SizedBox(
-                          width: 70,
-                          child: Text('2:30 PM',
-                              style: TextStyle(
-                                  color: subTextColor,
-                                  fontWeight: FontWeight.bold)),
-                        ),
-                        Container(
-                            width: 2,
-                            height: 30,
-                            color: borderColor,
-                            margin: const EdgeInsets.symmetric(horizontal: 12)),
-                        Text(tr('Slot Livre', 'Free Slot'),
-                            style: TextStyle(
-                                color: subTextColor,
-                                fontStyle: FontStyle.italic)),
-                      ],
-                    ),
+                  ..._buildAppointmentWidgets(
+                    docs: docs,
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    mainTextColor: mainTextColor,
+                    subTextColor: subTextColor,
                   ),
                 ],
               );
