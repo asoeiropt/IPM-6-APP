@@ -15,6 +15,13 @@ final FlutterLocalNotificationsPlugin notificationsPlugin =
     FlutterLocalNotificationsPlugin();
 final LocalAuthentication biometricAuth = LocalAuthentication();
 
+// NOTIFICADOR REATIVO GLOBAL (Atualiza Home, Diary e Care em tempo real)
+final ValueNotifier<int> appDataVersion = ValueNotifier<int>(0);
+
+void notifyAppDataChanged() {
+  appDataVersion.value++;
+}
+
 // GLOBAL VARIABLES
 double globalIcr = 15.0;
 double globalIsf = 50.0;
@@ -42,6 +49,92 @@ String currentDiagnosisYear = '';
 // --- IDIOMA GLOBAL (PT / EN) ---
 bool isPortuguese = false;
 String tr(String pt, String en) => isPortuguese ? pt : en;
+
+// ==========================================
+// VALIDADORES DE LIMITES CLÍNICOS E NUTRICIONAIS
+// ==========================================
+double? parseSafeDouble(String raw) {
+  final normalized = raw.trim().replaceAll(',', '.');
+  if (normalized.isEmpty) return null;
+  final value = double.tryParse(normalized);
+  if (value == null || !value.isFinite) return null;
+  return value;
+}
+
+String? validateCarbs(String raw, {bool allowZero = false}) {
+  final val = parseSafeDouble(raw);
+  if (val == null) {
+    return tr('Introduz um valor numérico válido.', 'Enter a valid numeric value.');
+  }
+  if (allowZero ? val < 0 : val <= 0) {
+    return tr('Os hidratos devem ser superiores a 0 g.', 'Carbs must be greater than 0 g.');
+  }
+  if (val > 500) {
+    return tr('Valor irrealista (máx. 500 g por refeição).', 'Unrealistic value (max 500 g per meal).');
+  }
+  return null;
+}
+
+String? validateMacro(String raw, String labelPt, String labelEn) {
+  if (raw.trim().isEmpty) return null;
+  final val = parseSafeDouble(raw);
+  if (val == null || val < 0) {
+    return tr('$labelPt não pode ser negativo.', '$labelEn cannot be negative.');
+  }
+  if (val > 300) {
+    return tr('$labelPt irrealista (máx. 300 g).', 'Unrealistic $labelEn (max 300 g).');
+  }
+  return null;
+}
+
+String? validateInsulin(String raw, {bool allowZero = true}) {
+  final val = parseSafeDouble(raw);
+  if (val == null) {
+    return tr('Introduz uma dose de insulina válida.', 'Enter a valid insulin dose.');
+  }
+  if (allowZero ? val < 0 : val <= 0) {
+    return tr('A dose de insulina não pode ser negativa.', 'Insulin dose cannot be negative.');
+  }
+  if (val > 100) {
+    return tr('Dose irrealista (máx. 100 U por bólus).', 'Unrealistic dose (max 100 U per bolus).');
+  }
+  return null;
+}
+
+String? validateGlucose(String raw) {
+  final val = parseSafeDouble(raw);
+  if (val == null) {
+    return tr('Introduz um valor de glicemia válido.', 'Enter a valid glucose value.');
+  }
+  if (val < 20 || val > 600) {
+    return tr('Glicemia fora do intervalo realista (20–600 mg/dL).', 'Glucose out of realistic range (20–600 mg/dL).');
+  }
+  return null;
+}
+
+String? validateIcr(String raw) {
+  final val = parseSafeDouble(raw);
+  if (val == null || val < 1 || val > 150) {
+    return tr('Rácio Insulina/HC inválido (1–150 g/U).', 'Invalid Insulin-to-Carb Ratio (1–150 g/U).');
+  }
+  return null;
+}
+
+String? validateIsf(String raw) {
+  final val = parseSafeDouble(raw);
+  if (val == null || val < 5 || val > 400) {
+    return tr('Fator de sensibilidade inválido (5–400 mg/dL/U).', 'Invalid Sensitivity Factor (5–400 mg/dL/U).');
+  }
+  return null;
+}
+
+String? validateTargetGlucose(String raw) {
+  final val = parseSafeDouble(raw);
+  if (val == null || val < 70 || val > 200) {
+    return tr('Alvo glicémico inválido (70–200 mg/dL).', 'Invalid Target Glucose (70–200 mg/dL).');
+  }
+  return null;
+}
 
 // ==========================================
 // SEED DE UTILIZADORES DE DEMONSTRAÇÃO NO FIRESTORE
@@ -334,6 +427,7 @@ Future<void> loadData() async {
       : '---';
   await updateHomeWidget(
       currentGlucose, '➡️', calculateIOB().toStringAsFixed(1));
+  notifyAppDataChanged();
 }
 
 Future<void> saveData() async {
@@ -367,6 +461,7 @@ Future<void> saveData() async {
       : '---';
   await updateHomeWidget(
       currentGlucose, '➡️', calculateIOB().toStringAsFixed(1));
+  notifyAppDataChanged();
 }
 
 Future<void> updateHomeWidget(String glucose, String trend, String iob) async {
