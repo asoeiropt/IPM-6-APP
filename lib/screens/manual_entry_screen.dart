@@ -21,6 +21,9 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   late String _entryType;
   bool _isLoadingBarcode = false;
 
+  String? _carbsError;
+  String? _insulinError;
+
   final List<String> _tagKeys = ['post_workout', 'sick', 'stress', 'active'];
   final List<String> _selectedTagKeys = [];
 
@@ -45,8 +48,17 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     _entryType = widget.initialType;
 
     cCtrl.addListener(() {
+      if (_carbsError != null) {
+        setState(() => _carbsError = null);
+      }
       if (!_isLoadingBarcode && _entryType == 'meal') {
         _recalculateInsulinWithTags();
+      }
+    });
+
+    iCtrl.addListener(() {
+      if (_insulinError != null) {
+        setState(() => _insulinError = null);
       }
     });
   }
@@ -69,22 +81,27 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
     }
   }
 
-  double _parsePositive(String raw) {
-    final parsed = double.tryParse(raw.trim().replaceAll(',', '.')) ?? 0.0;
-    return parsed > 0 ? parsed : 0.0;
-  }
-
   void _recalculateInsulinWithTags() {
     if (_entryType != 'meal') return;
 
-    final double carbs = _parsePositive(cCtrl.text);
-    if (carbs <= 0) {
+    final String raw = cCtrl.text.trim();
+    if (raw.isEmpty) {
       if (iCtrl.text.isNotEmpty) {
         iCtrl.clear();
       }
       return;
     }
 
+    final String? carbsErr = validateCarbs(raw, allowZero: false);
+    if (carbsErr != null) {
+      setState(() => _carbsError = carbsErr);
+      if (iCtrl.text.isNotEmpty) {
+        iCtrl.clear();
+      }
+      return;
+    }
+
+    final double carbs = parseSafeDouble(raw) ?? 0.0;
     double baseInsulin = globalIcr > 0 ? (carbs / globalIcr) : 0.0;
 
     final bool hasStressOrSick = _selectedTagKeys.contains('sick') ||
@@ -109,18 +126,57 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
   }
 
   void _attemptToSave() {
-    final String title = tCtrl.text.trim();
-    final double carbs = _parsePositive(cCtrl.text);
-    final double insulinDose = _parsePositive(iCtrl.text);
+    final bool isMeal = _entryType == 'meal';
+    final String rawCarbs = cCtrl.text.trim();
+    final String rawInsulin = iCtrl.text.trim();
 
-    if (title.isEmpty && carbs <= 0 && insulinDose <= 0) {
-      HapticFeedback.lightImpact();
+    String? carbsErr;
+    String? insulinErr;
+
+    if (rawCarbs.isNotEmpty) {
+      carbsErr = validateCarbs(rawCarbs, allowZero: !isMeal);
+    } else if (isMeal && rawInsulin.isEmpty) {
+      carbsErr = tr(
+        'Introduz os hidratos da refeição (1–500 g).',
+        'Enter meal carbohydrates (1–500 g).',
+      );
+    }
+
+    if (rawInsulin.isNotEmpty) {
+      insulinErr = validateInsulin(rawInsulin, allowZero: true);
+    }
+
+    final double carbs = parseSafeDouble(rawCarbs) ?? 0.0;
+    final double insulinDose = parseSafeDouble(rawInsulin) ?? 0.0;
+
+    if (carbsErr == null &&
+        insulinErr == null &&
+        carbs <= 0 &&
+        insulinDose <= 0) {
+      final msg = tr(
+        'Introduz um valor positivo de hidratos ou insulina.',
+        'Enter a positive value for carbs or insulin.',
+      );
+      if (isMeal) {
+        carbsErr = msg;
+      } else {
+        insulinErr = msg;
+      }
+    }
+
+    if (carbsErr != null || insulinErr != null) {
+      setState(() {
+        _carbsError = carbsErr;
+        _insulinError = insulinErr;
+      });
+      HapticFeedback.heavyImpact();
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(tr(
-            '⚠️ Preenche a descrição, hidratos ou insulina antes de guardar.',
-            '⚠️ Fill in description, carbs, or insulin before saving.',
-          )),
+          content: Text(
+            '⚠️ ${carbsErr ?? insulinErr}',
+            style: const TextStyle(
+                color: Colors.white, fontWeight: FontWeight.bold),
+          ),
           backgroundColor: const Color(0xFFF43F5E),
         ),
       );
@@ -213,10 +269,13 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         ? tr('Correção Manual', 'Manual Correction')
         : tr('Registo Manual', 'Manual Log');
 
+    final double safeCarbs = parseSafeDouble(cCtrl.text) ?? 0.0;
+    final double safeInsulin = parseSafeDouble(iCtrl.text) ?? 0.0;
+
     globalDiary.insert(0, {
       'title': tCtrl.text.trim().isEmpty ? defaultTitle : tCtrl.text.trim(),
-      'carbs': _parsePositive(cCtrl.text),
-      'insulin': _parsePositive(iCtrl.text),
+      'carbs': safeCarbs,
+      'insulin': safeInsulin,
       'time': safeTime,
       'type': _entryType,
       'imagePath': null,
@@ -314,11 +373,13 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                     (product['nutriments']?['carbohydrates_100g'] ?? 0)
                         .toString()) ??
                 0.0;
+            final double clampedCarbs = fetchedCarbs.clamp(0.0, 500.0);
             setState(() {
               tCtrl.text = product['product_name'] ??
                   tr('Produto Desconhecido', 'Unknown Product');
               cCtrl.text =
-                  fetchedCarbs > 0 ? fetchedCarbs.toStringAsFixed(1) : '';
+                  clampedCarbs > 0 ? clampedCarbs.toStringAsFixed(1) : '';
+              _carbsError = null;
               _recalculateInsulinWithTags();
             });
             if (mounted) {
@@ -365,13 +426,19 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
 
   InputDecoration _customInputDeco(String label, String suffix, Color cardColor,
       Color borderColor, Color mainTextColor,
-      {String? helper}) {
+      {String? helper, String? errorText}) {
+    final Color errColor =
+        isHighContrast ? const Color(0xFFFFD600) : const Color(0xFFF43F5E);
     return InputDecoration(
       labelText: label,
       helperText: helper,
       helperStyle: TextStyle(
           color: isHighContrast ? Colors.white70 : Colors.white38,
           fontSize: 12),
+      errorText: errorText,
+      errorMaxLines: 2,
+      errorStyle: TextStyle(
+          color: errColor, fontSize: 12, fontWeight: FontWeight.w600),
       labelStyle: TextStyle(
           color: isHighContrast ? Colors.white : Colors.white54, fontSize: 14),
       suffixText: suffix,
@@ -390,6 +457,12 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                   ? const Color(0xFFFFD600)
                   : const Color(0xFF3B82F6),
               width: 2)),
+      errorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: errColor, width: 1.5)),
+      focusedErrorBorder: OutlineInputBorder(
+          borderRadius: BorderRadius.circular(16),
+          borderSide: BorderSide(color: errColor, width: 2)),
       contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
     );
   }
@@ -404,6 +477,11 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
         ? const Color(0xFFFFD600)
         : Colors.white.withOpacity(0.05);
     final bool isMeal = _entryType == 'meal';
+
+    final List<TextInputFormatter> numericFormatters = [
+      FilteringTextInputFormatter.allow(RegExp(r'[0-9.,]')),
+      LengthLimitingTextInputFormatter(6),
+    ];
 
     return Scaffold(
       backgroundColor: bgColor,
@@ -466,7 +544,6 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
               ),
             ),
             const SizedBox(height: 12),
-            // Cartão explicativo contextual entre Refeição e Correção
             Container(
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
@@ -512,8 +589,10 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
             const SizedBox(height: 20),
             TextField(
               controller: tCtrl,
+              maxLength: 60,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
+                counterText: '',
                 labelText: isMeal
                     ? tr('Nome da Refeição / Descrição',
                         'Meal Name / Description')
@@ -567,18 +646,21 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
             const SizedBox(height: 16),
             TextField(
                 controller: cCtrl,
+                inputFormatters: numericFormatters,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(color: Colors.white),
                 decoration: _customInputDeco(
                   isMeal
-                      ? tr('Hidratos da Refeição', 'Meal Carbs')
+                      ? tr('Hidratos da Refeição (máx. 500)',
+                          'Meal Carbs (max 500)')
                       : tr('Hidratos de Resgate (opcional)',
                           'Rescue Carbs (optional)'),
                   'g',
                   cardColor,
                   borderColor,
                   mainTextColor,
+                  errorText: _carbsError,
                   helper: isMeal
                       ? null
                       : tr('Preenche apenas se tomaste hidratos para subir a glicemia.',
@@ -587,17 +669,21 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
             const SizedBox(height: 16),
             TextField(
                 controller: iCtrl,
+                inputFormatters: numericFormatters,
                 keyboardType:
                     const TextInputType.numberWithOptions(decimal: true),
                 style: const TextStyle(color: Colors.white),
                 decoration: _customInputDeco(
                   isMeal
-                      ? tr('Insulina Sugerida', 'Suggested Insulin')
-                      : tr('Insulina de Correção', 'Correction Insulin'),
+                      ? tr('Insulina Sugerida (máx. 100)',
+                          'Suggested Insulin (max 100)')
+                      : tr('Insulina de Correção (máx. 100)',
+                          'Correction Insulin (max 100)'),
                   'U',
                   cardColor,
                   borderColor,
                   mainTextColor,
+                  errorText: _insulinError,
                   helper: isMeal
                       ? null
                       : tr('Deixa a 0 U se for apenas ingestão de hidratos.',
@@ -715,6 +801,8 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
           HapticFeedback.selectionClick();
           setState(() {
             _entryType = typeValue;
+            _carbsError = null;
+            _insulinError = null;
             if (_entryType == 'correction') {
               cCtrl.clear();
               iCtrl.clear();
