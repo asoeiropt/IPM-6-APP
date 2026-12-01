@@ -462,15 +462,17 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
               controller: tCtrl,
               style: const TextStyle(color: Colors.white),
               decoration: InputDecoration(
-                hintText: tr('Pesquisar alimento ou código de barras',
-                    'Search food or scan barcode'),
+                labelText: tr('Nome da Refeição / Descrição',
+                    'Meal Name / Description'),
+                labelStyle: TextStyle(
+                    color: isHighContrast ? Colors.white : Colors.white54,
+                    fontSize: 14),
+                hintText: tr('Ex.: Almoço, Bife com Arroz...',
+                    'E.g. Lunch, Steak & Rice...'),
                 hintStyle: TextStyle(
                     color: isHighContrast ? Colors.white54 : Colors.white38),
-                prefixIcon: Icon(Icons.search,
-                    color: isHighContrast
-                        ? const Color(0xFFFFD600)
-                        : Colors.white54),
                 suffixIcon: IconButton(
+                  tooltip: tr('Ler código de barras', 'Scan barcode'),
                   icon: _isLoadingBarcode
                       ? SizedBox(
                           width: 16,
@@ -483,17 +485,17 @@ class _ManualEntryScreenState extends State<ManualEntryScreen> {
                       : Icon(Icons.qr_code_scanner,
                           color: isHighContrast
                               ? const Color(0xFFFFD600)
-                              : Colors.white54),
+                              : const Color(0xFF3B82F6)),
                   onPressed: _isLoadingBarcode ? null : _scanBarcode,
                 ),
                 filled: true,
                 fillColor: cardColor,
                 enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
                         color: borderColor, width: isHighContrast ? 2 : 1)),
                 focusedBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(24),
+                    borderRadius: BorderRadius.circular(16),
                     borderSide: BorderSide(
                         color: isHighContrast
                             ? const Color(0xFFFFD600)
