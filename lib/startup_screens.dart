@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:cloud_firestore/cloud_firestore.dart';
@@ -16,6 +17,16 @@ const Gradient dangerGradient = LinearGradient(
   colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
 );
 const Color textMuted = Color(0xFF64748B);
+
+bool isDoctorWebRoute() {
+  if (!kIsWeb) return false;
+  final frag = Uri.base.fragment.toLowerCase();
+  final path = Uri.base.path.toLowerCase();
+  return frag.contains('medico') ||
+      frag.contains('doctor') ||
+      path.contains('medico') ||
+      path.contains('doctor');
+}
 
 Widget _buildLanguagePillButton(VoidCallback onChanged) {
   return GestureDetector(
@@ -79,7 +90,7 @@ class _SplashScreenState extends State<SplashScreen> {
     seedDemoUsersIfMissing()
         .catchError((e) => debugPrint("⚠️ Seed Firestore: $e"));
 
-    await Future.delayed(const Duration(milliseconds: 1500));
+    await Future.delayed(const Duration(milliseconds: 1200));
     _goNext();
   }
 
@@ -87,6 +98,7 @@ class _SplashScreenState extends State<SplashScreen> {
     if (_navigated || !mounted || !_dataLoaded) return;
     _navigated = true;
 
+    final bool doctorPortal = isDoctorWebRoute();
     Widget nextScreen;
 
     if (isLoggedIn && currentUserId.isNotEmpty) {
@@ -94,15 +106,15 @@ class _SplashScreenState extends State<SplashScreen> {
           .registerUserDeviceToken()
           .catchError((e) => debugPrint("FCM Error: $e"));
 
-      if (useBiometrics) {
+      if (useBiometrics && !kIsWeb) {
         nextScreen = const LockScreen();
       } else {
         nextScreen = currentUserId == 'medica_joana'
             ? const DoctorDashboard()
             : const MainNavigator();
       }
-    } else if (!isFirstTime) {
-      nextScreen = const LoginScreen();
+    } else if (!isFirstTime || kIsWeb) {
+      nextScreen = LoginScreen(isDoctorPortal: doctorPortal);
     } else {
       nextScreen = const OnboardingScreen();
     }
@@ -410,7 +422,8 @@ class _OnboardingScreenState extends State<OnboardingScreen> {
 }
 
 class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
+  final bool isDoctorPortal;
+  const LoginScreen({super.key, this.isDoctorPortal = false});
 
   @override
   State<LoginScreen> createState() => _LoginScreenState();
