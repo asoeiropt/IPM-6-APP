@@ -325,6 +325,7 @@ class _CareTabState extends State<CareTab> {
                   'initials': _patientInitials,
                   'date': '',
                   'time': '',
+                  'status': 'cancelled',
                   'isCancelled': true,
                   'isCompleted': false,
                   'updatedBy': _patientName,
@@ -385,7 +386,7 @@ class _CareTabState extends State<CareTab> {
     );
   }
 
-  // --- FOLHA MODAL DE TENDÊNCIA GLICÉMICA (MESMO PADRÃO DO CARTÃO DE CONSULTA) ---
+  // --- FOLHA MODAL DE TENDÊNCIA GLICÉMICA ---
   void _showHealthTrendBottomSheet() {
     HapticFeedback.mediumImpact();
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF141923);
@@ -791,6 +792,7 @@ class _CareTabState extends State<CareTab> {
                                 'time': tempSelectedTime,
                                 'type': tr('Consulta de Endocrinologia',
                                     'Endocrinology Visit'),
+                                'status': 'scheduled',
                                 'isCancelled': false,
                                 'isCompleted': false,
                                 'updatedBy': _patientName,
@@ -972,21 +974,23 @@ class _CareTabState extends State<CareTab> {
           if (snapshot.hasData && snapshot.data!.exists) {
             final data = snapshot.data!.data() as Map<String, dynamic>?;
             if (data != null) {
-              if (data['isCancelled'] == true) {
+              final bool cancelled = data['isCancelled'] == true ||
+                  (data['status'] ?? '').toString() == 'cancelled';
+              final String rawTime = (data['time'] ?? '').toString().trim();
+              final String rawDate = (data['date'] ?? '').toString().trim();
+
+              if (cancelled ||
+                  rawTime.isEmpty ||
+                  rawTime == '--' ||
+                  rawDate.isEmpty ||
+                  rawDate == '--') {
                 hasActiveVisit = false;
               } else {
-                if (data['time'] != null &&
-                    data['time'].toString().isNotEmpty) {
-                  displayTime = data['time'].toString();
-                  hasActiveVisit = true;
-                }
-                if (data['date'] != null &&
-                    data['date'].toString().isNotEmpty) {
-                  try {
-                    displayDate =
-                        DateFormat('dd/MM/yyyy').parse(data['date'].toString());
-                  } catch (_) {}
-                }
+                displayTime = rawTime;
+                hasActiveVisit = true;
+                try {
+                  displayDate = DateFormat('dd/MM/yyyy').parse(rawDate);
+                } catch (_) {}
               }
             }
           }
@@ -1253,7 +1257,7 @@ class _CareTabState extends State<CareTab> {
               ),
               const SizedBox(height: 16),
 
-              // --- CARTÕES QUADRADOS (COMPORTAMENTO UNIFORMIZADO) ---
+              // --- CARTÕES QUADRADOS ---
               Row(
                 children: [
                   Expanded(
