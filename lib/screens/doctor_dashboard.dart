@@ -135,6 +135,9 @@ class DoctorDashboard extends StatefulWidget {
 }
 
 class _DoctorDashboardState extends State<DoctorDashboard> {
+  final TextEditingController _searchController = TextEditingController();
+  String _searchQuery = '';
+
   final List<String> _availableSlots = [
     "9:00 AM",
     "9:30 AM",
@@ -142,6 +145,87 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     "2:30 PM",
     "4:00 PM"
   ];
+
+  @override
+  void dispose() {
+    _searchController.dispose();
+    super.dispose();
+  }
+
+  List<QueryDocumentSnapshot> _filterPatientDocs(
+      List<QueryDocumentSnapshot> docs) {
+    final query = _searchQuery.trim().toLowerCase();
+    if (query.isEmpty) return docs;
+
+    return docs.where((doc) {
+      final data = doc.data() as Map<String, dynamic>;
+      final name = (data['patientName'] ?? '').toString().toLowerCase();
+      final type = (data['type'] ?? '').toString().toLowerCase();
+      final date = (data['date'] ?? '').toString().toLowerCase();
+      final time = (data['time'] ?? '').toString().toLowerCase();
+      final patientId = (data['patientId'] ?? '').toString().toLowerCase();
+
+      return name.contains(query) ||
+          type.contains(query) ||
+          date.contains(query) ||
+          time.contains(query) ||
+          patientId.contains(query);
+    }).toList();
+  }
+
+  Widget _buildPatientSearchBar({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    final accent =
+        isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 14),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: isHighContrast ? accent : Colors.white.withOpacity(0.08),
+          width: isHighContrast ? 2 : 1,
+        ),
+      ),
+      child: TextField(
+        controller: _searchController,
+        onChanged: (value) {
+          setState(() {
+            _searchQuery = value;
+          });
+        },
+        style: TextStyle(color: mainTextColor, fontSize: 14),
+        decoration: InputDecoration(
+          hintText: tr(
+            'Pesquisar doente por nome, data ou consulta...',
+            'Search patient by name, date or visit...',
+          ),
+          hintStyle: TextStyle(color: subTextColor, fontSize: 13.5),
+          prefixIcon: Icon(Icons.search, color: accent, size: 20),
+          suffixIcon: _searchQuery.isNotEmpty
+              ? IconButton(
+                  icon: Icon(Icons.close, color: subTextColor, size: 18),
+                  onPressed: () {
+                    HapticFeedback.selectionClick();
+                    _searchController.clear();
+                    setState(() {
+                      _searchQuery = '';
+                    });
+                  },
+                )
+              : null,
+          border: InputBorder.none,
+          contentPadding:
+              const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        ),
+      ),
+    );
+  }
 
   String _formatWeekday(DateTime date) {
     if (!isPortuguese) return DateFormat('EEEE').format(date);
@@ -407,8 +491,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
       await FcmNotificationService.instance.sendPushToUser(
         targetUserId: patientId,
-        senderName:
-            'Dra. Joana Sílvia • ${tr('Consulta', 'Appointment')}',
+        senderName: 'Dra. Joana Sílvia • ${tr('Consulta', 'Appointment')}',
         messageText: chatMsg,
       );
     } catch (e) {
@@ -936,6 +1019,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     required Color mainTextColor,
     required Color subTextColor,
   }) {
+    final filteredDocs = _filterPatientDocs(docs);
+
     if (docs.isEmpty) {
       return [
         Text(tr('Sem consultas agendadas.', 'No scheduled appointments.'),
@@ -943,8 +1028,36 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       ];
     }
 
+    if (filteredDocs.isEmpty) {
+      return [
+        Container(
+          padding: const EdgeInsets.all(20),
+          decoration: BoxDecoration(
+            color: cardColor,
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.person_search, color: subTextColor, size: 22),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Text(
+                  tr(
+                    'Nenhum doente encontrado para "$_searchQuery".',
+                    'No patient found matching "$_searchQuery".',
+                  ),
+                  style: TextStyle(color: subTextColor, fontSize: 13.5),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ];
+    }
+
     return [
-      ...docs.map((doc) {
+      ...filteredDocs.map((doc) {
         final appt = doc.data() as Map<String, dynamic>;
         final docId = doc.id;
         final summary = _extractClinicalSummary(appt);
@@ -981,8 +1094,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         return _buildPatientSlot(
           time: appt['time'] ?? '9:30 AM',
           patientName: appt['patientName'] ?? tr('Paciente', 'Patient'),
-          type:
-              '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
+          type: '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
           summaryPills: pills,
           statusColor: statusColor,
           isCompleted: appt['isCompleted'] ?? false,
@@ -995,36 +1107,38 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           onChatTapped: () => _openPatientChat(docId, appt),
         );
       }),
-      const SizedBox(height: 12),
-      Container(
-        margin: const EdgeInsets.only(bottom: 12),
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: isHighContrast
-              ? Colors.transparent
-              : Colors.white.withOpacity(0.02),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: borderColor, style: BorderStyle.solid),
-        ),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 70,
-              child: Text('2:30 PM',
+      if (_searchQuery.trim().isEmpty) ...[
+        const SizedBox(height: 12),
+        Container(
+          margin: const EdgeInsets.only(bottom: 12),
+          padding: const EdgeInsets.all(16),
+          decoration: BoxDecoration(
+            color: isHighContrast
+                ? Colors.transparent
+                : Colors.white.withOpacity(0.02),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: borderColor, style: BorderStyle.solid),
+          ),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 70,
+                child: Text('2:30 PM',
+                    style: TextStyle(
+                        color: subTextColor, fontWeight: FontWeight.bold)),
+              ),
+              Container(
+                  width: 2,
+                  height: 30,
+                  color: borderColor,
+                  margin: const EdgeInsets.symmetric(horizontal: 12)),
+              Text(tr('Slot Livre', 'Free Slot'),
                   style: TextStyle(
-                      color: subTextColor, fontWeight: FontWeight.bold)),
-            ),
-            Container(
-                width: 2,
-                height: 30,
-                color: borderColor,
-                margin: const EdgeInsets.symmetric(horizontal: 12)),
-            Text(tr('Slot Livre', 'Free Slot'),
-                style: TextStyle(
-                    color: subTextColor, fontStyle: FontStyle.italic)),
-          ],
+                      color: subTextColor, fontStyle: FontStyle.italic)),
+            ],
+          ),
         ),
-      ),
+      ],
     ];
   }
 
@@ -1153,8 +1267,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                              tr('Consultas Agendadas',
-                                  'Scheduled Appointments'),
+                              tr('Pacientes & Consultas',
+                                  'Patients & Appointments'),
                               style: TextStyle(
                                   color: mainTextColor,
                                   fontSize: 18,
@@ -1164,6 +1278,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      _buildPatientSearchBar(
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                      ),
                       ..._buildAppointmentWidgets(
                         docs: docs,
                         cardColor: cardColor,
@@ -1356,8 +1476,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                              tr('Consultas Agendadas',
-                                  'Scheduled Appointments'),
+                              tr('Pacientes & Consultas',
+                                  'Patients & Appointments'),
                               style: TextStyle(
                                   color: mainTextColor,
                                   fontSize: 18,
@@ -1367,6 +1487,12 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                         ],
                       ),
                       const SizedBox(height: 12),
+                      _buildPatientSearchBar(
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                      ),
                       ..._buildAppointmentWidgets(
                         docs: docs,
                         cardColor: cardColor,
