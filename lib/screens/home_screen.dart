@@ -1,4 +1,5 @@
 import 'dart:ui';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/services.dart';
@@ -97,6 +98,432 @@ class _HomeTabState extends State<HomeTab> {
     });
   }
 
+  Widget _buildGlucoseChart({
+    required double height,
+    required Color chartRealColor,
+    required Color chartForecastColor,
+    required Color gridLineColor,
+    required Color mainTextColor,
+    required Color bgColor,
+  }) {
+    return SizedBox(
+      height: height,
+      child: _realSpots.isEmpty
+          ? const SizedBox()
+          : LineChart(
+              LineChartData(
+                minY: 40,
+                maxY: 220,
+                minX: 0,
+                maxX: _maxX,
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  getDrawingHorizontalLine: (value) {
+                    if (value == 70 || value == 180) {
+                      return FlLine(
+                          color: gridLineColor,
+                          strokeWidth: isHighContrast ? 2 : 1,
+                          dashArray: [4, 4]);
+                    }
+                    return const FlLine(color: Colors.transparent);
+                  },
+                ),
+                titlesData: FlTitlesData(
+                  leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  bottomTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 32,
+                      getTitlesWidget: (value, meta) {
+                        if (value == 70 || value == 180) {
+                          return Text(value.toInt().toString(),
+                              style: TextStyle(
+                                  color: mainTextColor,
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.bold));
+                        }
+                        return const Text('');
+                      },
+                    ),
+                  ),
+                ),
+                borderData: FlBorderData(show: false),
+                lineBarsData: [
+                  LineChartBarData(
+                    spots: _realSpots,
+                    isCurved: true,
+                    curveSmoothness: 0.4,
+                    color: chartRealColor,
+                    barWidth: isHighContrast ? 4 : 3,
+                    isStrokeCapRound: true,
+                    dotData: FlDotData(
+                      show: true,
+                      checkToShowDot: (spot, barData) => spot.x == _realSpots.last.x,
+                      getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                          radius: 6,
+                          color: chartRealColor,
+                          strokeWidth: 3,
+                          strokeColor: bgColor),
+                    ),
+                    belowBarData: BarAreaData(
+                      show: !isHighContrast,
+                      gradient: LinearGradient(
+                        begin: Alignment.topCenter,
+                        end: Alignment.bottomCenter,
+                        colors: [chartRealColor.withOpacity(0.2), Colors.transparent],
+                      ),
+                    ),
+                  ),
+                  LineChartBarData(
+                    spots: _forecastSpots,
+                    isCurved: true,
+                    curveSmoothness: 0.4,
+                    color: chartForecastColor,
+                    barWidth: isHighContrast ? 4 : 3,
+                    isStrokeCapRound: true,
+                    dashArray: [8, 6],
+                    dotData: FlDotData(
+                      show: true,
+                      checkToShowDot: (spot, barData) => spot.x == _forecastSpots.last.x,
+                      getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
+                          radius: 4,
+                          color: isHighContrast ? bgColor : Colors.transparent,
+                          strokeWidth: 2,
+                          strokeColor: chartForecastColor),
+                    ),
+                    belowBarData: BarAreaData(show: false),
+                  ),
+                ],
+              ),
+            ),
+    );
+  }
+
+  List<Widget> _buildMetricCards() {
+    return [
+      _buildMetricCard(
+        title: tr('Tempo no Alvo', 'Time in Range'),
+        value: '82%',
+        subtitle: '70–180 mg/dL',
+        icon: Icons.access_time,
+        accentColor: const Color(0xFF2DD4BF),
+        onTap: () {
+          Navigator.push(
+              context, MaterialPageRoute(builder: (context) => const TrendsScreen()));
+        },
+      ),
+      _buildMetricCard(
+        title: tr('Insulina Ativa', 'Active Insulin'),
+        value: '$_currentIOB U',
+        subtitle: tr('IOB dos registos', 'IOB based on logs'),
+        icon: Icons.water_drop_outlined,
+        accentColor: const Color(0xFFF43F5E),
+        onTap: () {
+          Navigator.push(context,
+                  MaterialPageRoute(builder: (context) => const MedicationScreen()))
+              .then((_) {
+            _refreshData();
+          });
+        },
+      ),
+      _buildMetricCard(
+        title: tr('Atividade', 'Activity'),
+        value: '4,280',
+        subtitle: tr('passos', 'steps'),
+        icon: Icons.local_fire_department,
+        accentColor: const Color(0xFF3B82F6),
+        onTap: () {
+          Navigator.push(context,
+              MaterialPageRoute(builder: (context) => const ActivityScreen()));
+        },
+      ),
+      _buildMetricCard(
+        title: tr('Relatório Semanal', 'Weekly Report'),
+        value: tr('Análise', 'Insights'),
+        subtitle: tr('& padrões', '& patterns'),
+        icon: Icons.insert_drive_file_outlined,
+        accentColor: const Color(0xFFF59E0B),
+        onTap: () {
+          Navigator.push(
+              context, MaterialPageRoute(builder: (context) => const ReportScreen()));
+        },
+      ),
+    ];
+  }
+
+  Widget _buildNextMedicationCard({
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    return GestureDetector(
+      onTap: () {
+        Navigator.push(
+            context, MaterialPageRoute(builder: (context) => const MedicationScreen()));
+      },
+      child: _buildGlassOrSolidWrapper(
+        borderRadius: 24,
+        tintColors: [
+          const Color(0xFF3B82F6).withOpacity(0.18),
+          const Color(0xFF141923).withOpacity(0.85),
+        ],
+        solidColor: const Color(0xFF141923),
+        borderColor: isHighContrast
+            ? const Color(0xFFFFD600)
+            : Colors.white.withOpacity(0.08),
+        padding: const EdgeInsets.all(20),
+        child: Row(
+          children: [
+            Container(
+              padding: const EdgeInsets.all(12),
+              decoration: BoxDecoration(
+                color: isHighContrast
+                    ? Colors.transparent
+                    : const Color(0xFF3B82F6).withOpacity(0.15),
+                shape: BoxShape.circle,
+                border: isHighContrast
+                    ? Border.all(color: const Color(0xFFFFD600))
+                    : null,
+              ),
+              child: Icon(Icons.medication_outlined,
+                  color: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : const Color(0xFF60A5FA),
+                  size: 24),
+            ),
+            const SizedBox(width: 16),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Próxima medicação', 'Next medication'),
+                      style: TextStyle(
+                          color: mainTextColor,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 4),
+                  Text(tr('Metformina 500mg', 'Metformin 500mg'),
+                      style: TextStyle(color: subTextColor, fontSize: 14)),
+                  const SizedBox(height: 2),
+                  Text(tr('Hoje • 8:00 AM', 'Today • 8:00 AM'),
+                      style: TextStyle(
+                          color: isHighContrast ? Colors.white : Colors.white54,
+                          fontSize: 12)),
+                ],
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.all(8),
+              decoration: BoxDecoration(
+                color: isHighContrast
+                    ? Colors.transparent
+                    : Colors.white.withOpacity(0.06),
+                shape: BoxShape.circle,
+                border: isHighContrast ? Border.all(color: Colors.white) : null,
+              ),
+              child: Icon(Icons.chevron_right,
+                  color: isHighContrast ? const Color(0xFFFFD600) : Colors.white70,
+                  size: 20),
+            )
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildWebLayout({
+    required Color bgColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+    required Color chartRealColor,
+    required Color chartForecastColor,
+    required Color gridLineColor,
+    required Color trendColor,
+    required IconData trendIcon,
+    required String trendPrefix,
+    required String aiForecastText,
+  }) {
+    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.08);
+
+    return Center(
+      child: ConstrainedBox(
+        constraints: const BoxConstraints(maxWidth: 1180),
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(28, 16, 28, 110),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // COLUNA ESQUERDA: Glicemia + Gráfico CGM + Previsão IA
+              Expanded(
+                flex: 6,
+                child: Container(
+                  padding: const EdgeInsets.all(24),
+                  decoration: BoxDecoration(
+                    color: cardColor,
+                    borderRadius: BorderRadius.circular(28),
+                    border: Border.all(
+                      color: borderColor,
+                      width: isHighContrast ? 2 : 1,
+                    ),
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                        children: [
+                          Text(tr('Glicemia', 'Glucose'),
+                              style: TextStyle(
+                                  color: mainTextColor,
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.w600)),
+                          Text(tr('Atualizado agora mesmo', 'Updated just now'),
+                              style: TextStyle(
+                                  color: isHighContrast
+                                      ? Colors.white
+                                      : Colors.white54,
+                                  fontSize: 12)),
+                        ],
+                      ),
+                      const SizedBox(height: 12),
+                      Row(
+                        crossAxisAlignment: CrossAxisAlignment.center,
+                        children: [
+                          GestureDetector(
+                            onLongPress: () {
+                              HapticFeedback.heavyImpact();
+                              triggerHypoAlert();
+                            },
+                            child: Row(
+                              crossAxisAlignment: CrossAxisAlignment.baseline,
+                              textBaseline: TextBaseline.alphabetic,
+                              children: [
+                                Text('${_currentGlucose.toInt()}',
+                                    style: TextStyle(
+                                        color: mainTextColor,
+                                        fontSize: 68,
+                                        fontWeight: FontWeight.w900,
+                                        height: 1.0,
+                                        letterSpacing: 1.5)),
+                                const SizedBox(width: 8),
+                                Text('mg/dL',
+                                    style: TextStyle(
+                                        color: subTextColor, fontSize: 16)),
+                              ],
+                            ),
+                          ),
+                          const Spacer(),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 12, vertical: 8),
+                            decoration: BoxDecoration(
+                              color: isHighContrast
+                                  ? Colors.transparent
+                                  : trendColor.withOpacity(0.15),
+                              borderRadius: BorderRadius.circular(14),
+                              border: Border.all(
+                                color: isHighContrast
+                                    ? trendColor
+                                    : trendColor.withOpacity(0.35),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(trendIcon, color: trendColor, size: 14),
+                                const SizedBox(width: 6),
+                                Text('$trendPrefix${_trendValue.toInt()} mg/dL ',
+                                    style: TextStyle(
+                                        color: trendColor,
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.bold)),
+                                Text(tr('vs. última hora', 'vs. last hour'),
+                                    style: TextStyle(
+                                        color: subTextColor, fontSize: 12.5)),
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      const SizedBox(height: 20),
+                      _buildGlucoseChart(
+                        height: 210,
+                        chartRealColor: chartRealColor,
+                        chartForecastColor: chartForecastColor,
+                        gridLineColor: gridLineColor,
+                        mainTextColor: mainTextColor,
+                        bgColor: bgColor,
+                      ),
+                      const SizedBox(height: 18),
+                      _buildGlassOrSolidWrapper(
+                        borderRadius: 14,
+                        tintColors: [
+                          chartForecastColor.withOpacity(0.18),
+                          chartForecastColor.withOpacity(0.08),
+                        ],
+                        solidColor: isHighContrast
+                            ? Colors.black
+                            : chartForecastColor.withOpacity(0.12),
+                        borderColor: isHighContrast
+                            ? Colors.white
+                            : chartForecastColor.withOpacity(0.35),
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 16, vertical: 12),
+                        child: Row(
+                          children: [
+                            Icon(Icons.auto_awesome,
+                                color: chartForecastColor, size: 17),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: Text(aiForecastText,
+                                  style: TextStyle(
+                                      color: chartForecastColor,
+                                      fontSize: 13.5,
+                                      fontWeight: FontWeight.w600)),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              const SizedBox(width: 24),
+
+              // COLUNA DIREITA: 4 Indicadores compactos (2x2) + Próxima Medicação
+              Expanded(
+                flex: 5,
+                child: Column(
+                  children: [
+                    GridView.count(
+                      crossAxisCount: 2,
+                      crossAxisSpacing: 14,
+                      mainAxisSpacing: 14,
+                      shrinkWrap: true,
+                      physics: const NeverScrollableScrollPhysics(),
+                      childAspectRatio: 1.4,
+                      children: _buildMetricCards(),
+                    ),
+                    const SizedBox(height: 16),
+                    _buildNextMedicationCard(
+                      mainTextColor: mainTextColor,
+                      subTextColor: subTextColor,
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -127,322 +554,138 @@ class _HomeTabState extends State<HomeTab> {
     return Scaffold(
       backgroundColor: bgColor,
       body: SafeArea(
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.center,
-            children: [
-              const SizedBox(height: 20),
-              Text(tr('Glicemia', 'Glucose'),
-                  style: TextStyle(color: mainTextColor, fontSize: 18, fontWeight: FontWeight.w500)),
-              const SizedBox(height: 4),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (kIsWeb && constraints.maxWidth >= 700) {
+              return _buildWebLayout(
+                bgColor: bgColor,
+                mainTextColor: mainTextColor,
+                subTextColor: subTextColor,
+                chartRealColor: chartRealColor,
+                chartForecastColor: chartForecastColor,
+                gridLineColor: gridLineColor,
+                trendColor: trendColor,
+                trendIcon: trendIcon,
+                trendPrefix: trendPrefix,
+                aiForecastText: aiForecastText,
+              );
+            }
 
-              // --- TRUQUE DE APRESENTAÇÃO (ACIONA NOTIFICAÇÃO) ---
-              GestureDetector(
-                onLongPress: () {
-                  HapticFeedback.heavyImpact();
-                  triggerHypoAlert();
-                  debugPrint("Notificação Preditiva Disparada!");
-                },
-                child: Text('${_currentGlucose.toInt()}',
-                    style: TextStyle(
-                        color: mainTextColor,
-                        fontSize: 80,
-                        fontWeight: FontWeight.w900,
-                        height: 1.1,
-                        letterSpacing: 2)),
-              ),
-
-              Text('mg/dL', style: TextStyle(color: subTextColor, fontSize: 16)),
-              const SizedBox(height: 16),
-
-              Row(
-                mainAxisAlignment: MainAxisAlignment.center,
+            return SingleChildScrollView(
+              padding: const EdgeInsets.symmetric(horizontal: 20.0, vertical: 10.0),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  Container(
-                    padding: const EdgeInsets.all(4),
-                    decoration: BoxDecoration(
-                        color: isHighContrast ? Colors.transparent : trendColor.withOpacity(0.2),
-                        shape: BoxShape.circle,
-                        border: isHighContrast ? Border.all(color: trendColor) : null),
-                    child: Icon(trendIcon, color: trendColor, size: 14),
-                  ),
-                  const SizedBox(width: 8),
-                  Text('$trendPrefix${_trendValue.toInt()} mg/dL ',
-                      style: TextStyle(color: trendColor, fontSize: 14, fontWeight: FontWeight.bold)),
-                  Text(tr('vs. última hora', 'vs. last hour'),
-                      style: TextStyle(color: subTextColor, fontSize: 14)),
-                ],
-              ),
-              const SizedBox(height: 12),
-              Text(tr('Atualizado agora mesmo', 'Updated just now'),
-                  style: TextStyle(color: subTextColor, fontSize: 13)),
-              const SizedBox(height: 24),
+                  const SizedBox(height: 20),
+                  Text(tr('Glicemia', 'Glucose'),
+                      style: TextStyle(color: mainTextColor, fontSize: 18, fontWeight: FontWeight.w500)),
+                  const SizedBox(height: 4),
 
-              SizedBox(
-                height: 120,
-                child: _realSpots.isEmpty
-                    ? const SizedBox()
-                    : LineChart(
-                        LineChartData(
-                          minY: 40,
-                          maxY: 220,
-                          minX: 0,
-                          maxX: _maxX,
-                          gridData: FlGridData(
-                            show: true,
-                            drawVerticalLine: false,
-                            getDrawingHorizontalLine: (value) {
-                              if (value == 70 || value == 180) {
-                                return FlLine(
-                                    color: gridLineColor,
-                                    strokeWidth: isHighContrast ? 2 : 1,
-                                    dashArray: [4, 4]);
-                              }
-                              return const FlLine(color: Colors.transparent);
-                            },
-                          ),
-                          titlesData: FlTitlesData(
-                            leftTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                            bottomTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                            topTitles: const AxisTitles(sideTitles: SideTitles(showTitles: false)),
-                            rightTitles: AxisTitles(
-                              sideTitles: SideTitles(
-                                showTitles: true,
-                                reservedSize: 32,
-                                getTitlesWidget: (value, meta) {
-                                  if (value == 70 || value == 180) {
-                                    return Text(value.toInt().toString(),
-                                        style: TextStyle(
-                                            color: mainTextColor,
-                                            fontSize: 10,
-                                            fontWeight: FontWeight.bold));
-                                  }
-                                  return const Text('');
-                                },
-                              ),
-                            ),
-                          ),
-                          borderData: FlBorderData(show: false),
-                          lineBarsData: [
-                            LineChartBarData(
-                              spots: _realSpots,
-                              isCurved: true,
-                              curveSmoothness: 0.4,
-                              color: chartRealColor,
-                              barWidth: isHighContrast ? 4 : 3,
-                              isStrokeCapRound: true,
-                              dotData: FlDotData(
-                                show: true,
-                                checkToShowDot: (spot, barData) => spot.x == _realSpots.last.x,
-                                getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
-                                    radius: 6,
-                                    color: chartRealColor,
-                                    strokeWidth: 3,
-                                    strokeColor: bgColor),
-                              ),
-                              belowBarData: BarAreaData(
-                                show: !isHighContrast,
-                                gradient: LinearGradient(
-                                  begin: Alignment.topCenter,
-                                  end: Alignment.bottomCenter,
-                                  colors: [chartRealColor.withOpacity(0.2), Colors.transparent],
-                                ),
-                              ),
-                            ),
-                            LineChartBarData(
-                              spots: _forecastSpots,
-                              isCurved: true,
-                              curveSmoothness: 0.4,
-                              color: chartForecastColor,
-                              barWidth: isHighContrast ? 4 : 3,
-                              isStrokeCapRound: true,
-                              dashArray: [8, 6],
-                              dotData: FlDotData(
-                                show: true,
-                                checkToShowDot: (spot, barData) => spot.x == _forecastSpots.last.x,
-                                getDotPainter: (spot, percent, barData, index) => FlDotCirclePainter(
-                                    radius: 4,
-                                    color: isHighContrast ? bgColor : Colors.transparent,
-                                    strokeWidth: 2,
-                                    strokeColor: chartForecastColor),
-                              ),
-                              belowBarData: BarAreaData(show: false),
-                            ),
-                          ],
-                        ),
-                      ),
-              ),
-              const SizedBox(height: 12),
+                  // --- TRUQUE DE APRESENTAÇÃO (ACIONA NOTIFICAÇÃO) ---
+                  GestureDetector(
+                    onLongPress: () {
+                      HapticFeedback.heavyImpact();
+                      triggerHypoAlert();
+                      debugPrint("Notificação Preditiva Disparada!");
+                    },
+                    child: Text('${_currentGlucose.toInt()}',
+                        style: TextStyle(
+                            color: mainTextColor,
+                            fontSize: 80,
+                            fontWeight: FontWeight.w900,
+                            height: 1.1,
+                            letterSpacing: 2)),
+                  ),
 
-              // --- CARTÃO DE PREVISÃO IA (DESTAQUE PRIMÁRIO) ---
-              _buildGlassOrSolidWrapper(
-                borderRadius: 14,
-                tintColors: [
-                  chartForecastColor.withOpacity(0.18),
-                  chartForecastColor.withOpacity(0.08),
-                ],
-                solidColor: isHighContrast ? Colors.black : chartForecastColor.withOpacity(0.12),
-                borderColor: isHighContrast
-                    ? Colors.white
-                    : (isIosLiquidGlass
-                        ? Colors.white.withOpacity(0.25)
-                        : chartForecastColor.withOpacity(0.35)),
-                padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(Icons.auto_awesome, color: chartForecastColor, size: 16),
-                    const SizedBox(width: 8),
-                    Flexible(
-                      child: Text(aiForecastText,
-                          style: TextStyle(
-                              color: chartForecastColor,
-                              fontSize: 13,
-                              fontWeight: FontWeight.w600)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 28),
+                  Text('mg/dL', style: TextStyle(color: subTextColor, fontSize: 16)),
+                  const SizedBox(height: 16),
 
-              // --- CARTÕES SECUNDÁRIOS COM SUPERFÍCIE COESA ---
-              GridView.count(
-                crossAxisCount: 2,
-                crossAxisSpacing: 12,
-                mainAxisSpacing: 12,
-                shrinkWrap: true,
-                physics: const NeverScrollableScrollPhysics(),
-                childAspectRatio: 1.15,
-                children: [
-                  _buildMetricCard(
-                    title: tr('Tempo no Alvo', 'Time in Range'),
-                    value: '82%',
-                    subtitle: '70–180 mg/dL',
-                    icon: Icons.access_time,
-                    accentColor: const Color(0xFF2DD4BF),
-                    onTap: () {
-                      Navigator.push(
-                          context, MaterialPageRoute(builder: (context) => const TrendsScreen()));
-                    },
-                  ),
-                  _buildMetricCard(
-                    title: tr('Insulina Ativa', 'Active Insulin'),
-                    value: '$_currentIOB U',
-                    subtitle: tr('IOB dos registos', 'IOB based on logs'),
-                    icon: Icons.water_drop_outlined,
-                    accentColor: const Color(0xFFF43F5E),
-                    onTap: () {
-                      Navigator.push(context,
-                              MaterialPageRoute(builder: (context) => const MedicationScreen()))
-                          .then((_) {
-                        _refreshData();
-                      });
-                    },
-                  ),
-                  _buildMetricCard(
-                    title: tr('Atividade', 'Activity'),
-                    value: '4,280',
-                    subtitle: tr('passos', 'steps'),
-                    icon: Icons.local_fire_department,
-                    accentColor: const Color(0xFF3B82F6),
-                    onTap: () {
-                      Navigator.push(context,
-                          MaterialPageRoute(builder: (context) => const ActivityScreen()));
-                    },
-                  ),
-                  _buildMetricCard(
-                    title: tr('Relatório Semanal', 'Weekly Report'),
-                    value: tr('Análise', 'Insights'),
-                    subtitle: tr('& padrões', '& patterns'),
-                    icon: Icons.insert_drive_file_outlined,
-                    accentColor: const Color(0xFFF59E0B),
-                    onTap: () {
-                      Navigator.push(
-                          context, MaterialPageRoute(builder: (context) => const ReportScreen()));
-                    },
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-
-              // --- CARTÃO PRÓXIMA MEDICAÇÃO ---
-              GestureDetector(
-                onTap: () {
-                  Navigator.push(
-                      context, MaterialPageRoute(builder: (context) => const MedicationScreen()));
-                },
-                child: _buildGlassOrSolidWrapper(
-                  borderRadius: 24,
-                  tintColors: [
-                    const Color(0xFF3B82F6).withOpacity(0.18),
-                    const Color(0xFF141923).withOpacity(0.85),
-                  ],
-                  solidColor: const Color(0xFF141923),
-                  borderColor: isHighContrast
-                      ? const Color(0xFFFFD600)
-                      : Colors.white.withOpacity(0.08),
-                  padding: const EdgeInsets.all(20),
-                  child: Row(
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
-                        padding: const EdgeInsets.all(12),
+                        padding: const EdgeInsets.all(4),
                         decoration: BoxDecoration(
-                          color: isHighContrast
-                              ? Colors.transparent
-                              : const Color(0xFF3B82F6).withOpacity(0.15),
-                          shape: BoxShape.circle,
-                          border: isHighContrast
-                              ? Border.all(color: const Color(0xFFFFD600))
-                              : null,
-                        ),
-                        child: Icon(Icons.medication_outlined,
-                            color: isHighContrast
-                                ? const Color(0xFFFFD600)
-                                : const Color(0xFF60A5FA),
-                            size: 24),
+                            color: isHighContrast ? Colors.transparent : trendColor.withOpacity(0.2),
+                            shape: BoxShape.circle,
+                            border: isHighContrast ? Border.all(color: trendColor) : null),
+                        child: Icon(trendIcon, color: trendColor, size: 14),
                       ),
-                      const SizedBox(width: 16),
-                      Expanded(
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(tr('Próxima medicação', 'Next medication'),
-                                style: TextStyle(
-                                    color: mainTextColor,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 4),
-                            Text(tr('Metformina 500mg', 'Metformin 500mg'),
-                                style: TextStyle(color: subTextColor, fontSize: 14)),
-                            const SizedBox(height: 2),
-                            Text(tr('Hoje • 8:00 AM', 'Today • 8:00 AM'),
-                                style: TextStyle(
-                                    color: isHighContrast ? Colors.white : Colors.white54,
-                                    fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                      Container(
-                        padding: const EdgeInsets.all(8),
-                        decoration: BoxDecoration(
-                          color: isHighContrast
-                              ? Colors.transparent
-                              : Colors.white.withOpacity(0.06),
-                          shape: BoxShape.circle,
-                          border: isHighContrast ? Border.all(color: Colors.white) : null,
-                        ),
-                        child: Icon(Icons.chevron_right,
-                            color: isHighContrast ? const Color(0xFFFFD600) : Colors.white70,
-                            size: 20),
-                      )
+                      const SizedBox(width: 8),
+                      Text('$trendPrefix${_trendValue.toInt()} mg/dL ',
+                          style: TextStyle(color: trendColor, fontSize: 14, fontWeight: FontWeight.bold)),
+                      Text(tr('vs. última hora', 'vs. last hour'),
+                          style: TextStyle(color: subTextColor, fontSize: 14)),
                     ],
                   ),
-                ),
+                  const SizedBox(height: 12),
+                  Text(tr('Atualizado agora mesmo', 'Updated just now'),
+                      style: TextStyle(color: subTextColor, fontSize: 13)),
+                  const SizedBox(height: 24),
+
+                  _buildGlucoseChart(
+                    height: 120,
+                    chartRealColor: chartRealColor,
+                    chartForecastColor: chartForecastColor,
+                    gridLineColor: gridLineColor,
+                    mainTextColor: mainTextColor,
+                    bgColor: bgColor,
+                  ),
+                  const SizedBox(height: 12),
+
+                  // --- CARTÃO DE PREVISÃO IA (DESTAQUE PRIMÁRIO) ---
+                  _buildGlassOrSolidWrapper(
+                    borderRadius: 14,
+                    tintColors: [
+                      chartForecastColor.withOpacity(0.18),
+                      chartForecastColor.withOpacity(0.08),
+                    ],
+                    solidColor: isHighContrast ? Colors.black : chartForecastColor.withOpacity(0.12),
+                    borderColor: isHighContrast
+                        ? Colors.white
+                        : (isIosLiquidGlass
+                            ? Colors.white.withOpacity(0.25)
+                            : chartForecastColor.withOpacity(0.35)),
+                    padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.auto_awesome, color: chartForecastColor, size: 16),
+                        const SizedBox(width: 8),
+                        Flexible(
+                          child: Text(aiForecastText,
+                              style: TextStyle(
+                                  color: chartForecastColor,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w600)),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(height: 28),
+
+                  // --- CARTÕES SECUNDÁRIOS COM SUPERFÍCIE COESA ---
+                  GridView.count(
+                    crossAxisCount: 2,
+                    crossAxisSpacing: 12,
+                    mainAxisSpacing: 12,
+                    shrinkWrap: true,
+                    physics: const NeverScrollableScrollPhysics(),
+                    childAspectRatio: 1.15,
+                    children: _buildMetricCards(),
+                  ),
+                  const SizedBox(height: 16),
+
+                  // --- CARTÃO PRÓXIMA MEDICAÇÃO ---
+                  _buildNextMedicationCard(
+                    mainTextColor: mainTextColor,
+                    subTextColor: subTextColor,
+                  ),
+                  const SizedBox(height: 100),
+                ],
               ),
-              const SizedBox(height: 100),
-            ],
-          ),
+            );
+          },
         ),
       ),
     );
