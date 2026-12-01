@@ -66,8 +66,8 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     }
   }
 
-  void _handleLogout() {
-    HapticFeedback.mediumImpact();
+  void _performLogout() {
+    HapticFeedback.heavyImpact();
     isLoggedIn = false;
     currentUserId = '';
     currentUserName = '';
@@ -76,6 +76,87 @@ class _DoctorProfileScreenState extends State<DoctorProfileScreen> {
     Navigator.of(context).pushAndRemoveUntil(
       MaterialPageRoute(builder: (_) => const LoginScreen()),
       (Route<dynamic> route) => false,
+    );
+  }
+
+  void _handleLogout() {
+    HapticFeedback.mediumImpact();
+    final dialogBg = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final mainText = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+    final subText = isHighContrast ? Colors.white : Colors.white70;
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.08);
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: dialogBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(color: borderColor, width: isHighContrast ? 2 : 1),
+        ),
+        title: Row(
+          children: [
+            Icon(
+              Icons.logout_rounded,
+              color:
+                  isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+              size: 24,
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('Terminar Sessão?', 'Log Out?'),
+                style: TextStyle(
+                  color: mainText,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          tr(
+            'Tens a certeza que queres terminar a sessão da tua conta médica?',
+            'Are you sure you want to log out of your medical account?',
+          ),
+          style: TextStyle(color: subText, fontSize: 14, height: 1.4),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () {
+              HapticFeedback.lightImpact();
+              Navigator.pop(dialogCtx);
+            },
+            child: Text(
+              tr('Cancelar', 'Cancel'),
+              style: TextStyle(
+                color: isHighContrast ? Colors.white : Colors.white60,
+              ),
+            ),
+          ),
+          ElevatedButton(
+            onPressed: () {
+              Navigator.pop(dialogCtx);
+              _performLogout();
+            },
+            style: ElevatedButton.styleFrom(
+              backgroundColor:
+                  isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+              foregroundColor: isHighContrast ? Colors.black : Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+            child: Text(
+              tr('Sim, Terminar', 'Yes, Log Out'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
     );
   }
 
