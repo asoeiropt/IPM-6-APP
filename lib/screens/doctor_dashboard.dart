@@ -587,14 +587,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     try {
       await FirebaseFirestore.instance
           .collection('appointments')
-          .doc(docId)
+          .doc(patientId)
           .set({
         'patientId': patientId,
         'patientName': patientName,
         'date': formattedDate,
         'time': newTime,
+        'isCancelled': false,
         'status': 'scheduled',
-        'isCompleted': false,
         'updatedBy': 'Dra. Joana Sílvia',
         'updatedAt': FieldValue.serverTimestamp(),
       }, SetOptions(merge: true));
@@ -1183,7 +1183,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         final docId = doc.id;
         final summary = _extractClinicalSummary(appt);
         final trendInfo = _resolveTrendFromSummary(summary);
-        final bool isCancelled =
+        final bool isCancelled = appt['isCancelled'] == true ||
             (appt['status'] ?? '').toString() == 'cancelled';
 
         Color statusColor = const Color(0xFF2DD4BF);
@@ -1195,6 +1195,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
 
         final String dateLabel = (!isCancelled &&
                 appt['date'] != null &&
+                appt['date'].toString().isNotEmpty &&
                 appt['date'].toString() != '--')
             ? ' • ${appt['date']}'
             : '';
@@ -1220,9 +1221,15 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         ];
 
         return _buildPatientSlot(
-          time: isCancelled ? '--' : (appt['time'] ?? '9:30 AM'),
+          time: isCancelled
+              ? tr('Cancelada', 'Cancelled')
+              : (appt['time'] != null && appt['time'].toString().isNotEmpty
+                  ? appt['time'].toString()
+                  : '9:30 AM'),
           patientName: appt['patientName'] ?? tr('Paciente', 'Patient'),
-          type: '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
+          type: isCancelled
+              ? tr('Consulta cancelada', 'Appointment cancelled')
+              : '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
           summaryPills: pills,
           statusColor: statusColor,
           isCompleted: appt['isCompleted'] ?? false,
@@ -1284,12 +1291,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
         isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
 
     int predictiveRiskCount = 0;
-    int activeAppointmentsCount = 0;
     for (final doc in docs) {
       final appt = doc.data() as Map<String, dynamic>;
-      if ((appt['status'] ?? '').toString() != 'cancelled') {
-        activeAppointmentsCount++;
-      }
       final summary = _extractClinicalSummary(appt);
       final trend = _resolveTrendFromSummary(summary);
       final double? glucose =
@@ -1325,8 +1328,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                   const SizedBox(height: 4),
                   Text(
                       tr(
-                        'Vista Web Clínica • ${sosDocs.length} alerta(s) SOS e $activeAppointmentsCount consulta(s) agendada(s).',
-                        'Clinical Web View • ${sosDocs.length} SOS alert(s) and $activeAppointmentsCount scheduled appointment(s).',
+                        'Vista Web Clínica • ${sosDocs.length} alerta(s) SOS e ${docs.length} consulta(s) agendada(s).',
+                        'Clinical Web View • ${sosDocs.length} SOS alert(s) and ${docs.length} scheduled appointment(s).',
                       ),
                       style: TextStyle(color: subTextColor, fontSize: 14)),
                 ],
@@ -1357,7 +1360,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                   const SizedBox(width: 12),
                   _buildWebStatChip(
                     label: tr('Consultas', 'Appointments'),
-                    value: '$activeAppointmentsCount',
+                    value: '${docs.length}',
                     valueColor: mainTextColor,
                     borderColor: borderColor,
                     cardColor: cardColor,
@@ -1551,12 +1554,6 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           }
 
           final docs = apptSnapshot.data?.docs ?? [];
-          final int activeCount = docs
-              .where((d) =>
-                  ((d.data() as Map<String, dynamic>)['status'] ?? '')
-                      .toString() !=
-                  'cancelled')
-              .length;
 
           return StreamBuilder<QuerySnapshot>(
             stream: FirebaseFirestore.instance
@@ -1593,8 +1590,8 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       const SizedBox(height: 4),
                       Text(
                           tr(
-                            'Tens ${sosDocs.length} alerta(s) urgente(s) e $activeCount consulta(s) agendada(s).',
-                            'You have ${sosDocs.length} urgent alert(s) and $activeCount scheduled appointment(s).',
+                            'Tens ${sosDocs.length} alerta(s) urgente(s) e ${docs.length} consulta(s) agendada(s).',
+                            'You have ${sosDocs.length} urgent alert(s) and ${docs.length} scheduled appointment(s).',
                           ),
                           style: TextStyle(color: subTextColor, fontSize: 14)),
                       const SizedBox(height: 24),
@@ -1687,18 +1684,16 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
             children: [
               SizedBox(
                 width: 70,
-                child: Text(
-                  isCancelled ? tr('Cancelada', 'Cancelled') : time,
-                  style: TextStyle(
-                    color: isCancelled
-                        ? Colors.redAccent
-                        : (isCompleted ? subTextColor : mainTextColor),
-                    fontWeight: FontWeight.bold,
-                    fontSize: isCancelled ? 12 : 14,
-                    decoration:
-                        isCompleted ? TextDecoration.lineThrough : null,
-                  ),
-                ),
+                child: Text(time,
+                    style: TextStyle(
+                      color: isCancelled
+                          ? Colors.redAccent
+                          : (isCompleted ? subTextColor : mainTextColor),
+                      fontWeight: FontWeight.bold,
+                      fontSize: isCancelled ? 12 : 14,
+                      decoration:
+                          isCompleted ? TextDecoration.lineThrough : null,
+                    )),
               ),
               Container(
                 width: 3,
@@ -1714,49 +1709,14 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(patientName,
-                              overflow: TextOverflow.ellipsis,
-                              style: TextStyle(
-                                  color: mainTextColor,
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.bold)),
-                        ),
-                        if (isCancelled) ...[
-                          const SizedBox(width: 8),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 7, vertical: 2),
-                            decoration: BoxDecoration(
-                              color: Colors.redAccent.withOpacity(0.15),
-                              borderRadius: BorderRadius.circular(6),
-                              border: Border.all(
-                                  color: Colors.redAccent.withOpacity(0.5)),
-                            ),
-                            child: Text(
-                              tr('Sem consulta', 'No visit'),
-                              style: const TextStyle(
-                                color: Colors.redAccent,
-                                fontSize: 10.5,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                    Text(patientName,
+                        style: TextStyle(
+                            color: mainTextColor,
+                            fontSize: 16,
+                            fontWeight: FontWeight.bold)),
                     const SizedBox(height: 2),
-                    Text(
-                      isCompleted
-                          ? tr('Concluída', 'Completed')
-                          : (isCancelled
-                              ? tr('Consulta cancelada • Clica para ver ficha',
-                                  'Appointment cancelled • Tap for record')
-                              : type),
-                      style: TextStyle(color: subTextColor, fontSize: 13),
-                    ),
+                    Text(isCompleted ? tr('Concluída', 'Completed') : type,
+                        style: TextStyle(color: subTextColor, fontSize: 13)),
                     if (!isCompleted && summaryPills.isNotEmpty) ...[
                       const SizedBox(height: 8),
                       Wrap(
