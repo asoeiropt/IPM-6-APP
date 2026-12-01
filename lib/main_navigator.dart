@@ -271,14 +271,8 @@ class _MainNavigatorState extends State<MainNavigator> {
           ),
           actions: [
             IconButton(
-              icon: Icon(Icons.search,
-                  color: isHighContrast ? titleColor : Colors.white54),
-              onPressed: () {
-                setState(() => _currentIndex = 1);
-              },
-            ),
-            IconButton(
               icon: Icon(Icons.chat_bubble_outline, color: titleColor),
+              tooltip: tr('Mensagens com a Médica', 'Doctor Chat'),
               onPressed: () {
                 Navigator.push(
                   context,
