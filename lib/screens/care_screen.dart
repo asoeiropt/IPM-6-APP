@@ -19,6 +19,7 @@ class CareTab extends StatefulWidget {
 class _CareTabState extends State<CareTab> {
   DateTime _scheduledDate = DateTime.now().add(const Duration(days: 1));
   String _scheduledTime = "9:30 AM";
+  bool _hasScheduledVisit = true;
 
   final List<String> _availableSlots = [
     "9:00 AM",
@@ -236,13 +237,162 @@ class _CareTabState extends State<CareTab> {
     );
   }
 
+  // --- DIÁLOGO DE CONFIRMAÇÃO PARA CANCELAR CONSULTA ---
+  void _confirmCancelAppointment(
+      BuildContext sheetCtx, DateTime currentDate, String currentTime) {
+    HapticFeedback.mediumImpact();
+    final formattedDateStr = DateFormat('dd/MM/yyyy').format(currentDate);
+    final weekdayStr = _formatWeekday(currentDate);
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor:
+            isHighContrast ? Colors.black : const Color(0xFF1E1E2A),
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+            color: isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+            width: 2,
+          ),
+        ),
+        title: Row(
+          children: [
+            Icon(Icons.event_busy_rounded,
+                color:
+                    isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+                size: 26),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Text(
+                tr('Cancelar Consulta?', 'Cancel Appointment?'),
+                style: TextStyle(
+                  color:
+                      isHighContrast ? const Color(0xFFFFD600) : Colors.white,
+                  fontSize: 18,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ),
+          ],
+        ),
+        content: Text(
+          tr(
+            'Tens a certeza que queres cancelar a consulta de $weekdayStr ($formattedDateStr) às $currentTime com a Dra. Joana?',
+            'Are you sure you want to cancel your appointment on $weekdayStr ($formattedDateStr) at $currentTime with Dra. Joana?',
+          ),
+          style: TextStyle(
+            color: isHighContrast ? Colors.white : Colors.white70,
+            fontSize: 14,
+          ),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(
+              tr('Manter Consulta', 'Keep Visit'),
+              style: TextStyle(
+                  color: isHighContrast ? Colors.white : Colors.white54),
+            ),
+          ),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(
+              backgroundColor:
+                  isHighContrast ? const Color(0xFFFFD600) : Colors.redAccent,
+              foregroundColor: isHighContrast ? Colors.black : Colors.white,
+              shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12)),
+            ),
+            onPressed: () async {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(dialogCtx);
+              if (sheetCtx.mounted) {
+                Navigator.pop(sheetCtx);
+              }
+
+              setState(() {
+                _hasScheduledVisit = false;
+                _scheduledTime = '';
+              });
+
+              try {
+                await FirebaseFirestore.instance
+                    .collection('appointments')
+                    .doc(_patientId)
+                    .set({
+                  'patientId': _patientId,
+                  'patientName': _patientName,
+                  'initials': _patientInitials,
+                  'date': '',
+                  'time': '',
+                  'isCancelled': true,
+                  'isCompleted': false,
+                  'updatedBy': _patientName,
+                  'updatedAt': FieldValue.serverTimestamp(),
+                }, SetOptions(merge: true));
+
+                final cancelMsg = tr(
+                  '❌ Consulta de $weekdayStr ($formattedDateStr) às $currentTime cancelada por $_patientName.',
+                  '❌ Appointment on $weekdayStr ($formattedDateStr) at $currentTime was cancelled by $_patientName.',
+                );
+
+                await FirebaseFirestore.instance
+                    .collection('chat_$_patientId')
+                    .add({
+                  'text': cancelMsg,
+                  'senderId': _patientId,
+                  'timestamp': FieldValue.serverTimestamp(),
+                });
+
+                await FcmNotificationService.instance.sendPushToUser(
+                  targetUserId: 'medica_joana',
+                  senderName:
+                      '$_patientName • ${tr('Cancelamento', 'Cancellation')}',
+                  messageText: cancelMsg,
+                );
+              } catch (e) {
+                debugPrint('Erro ao cancelar consulta no Firestore: $e');
+              }
+
+              if (!mounted) return;
+              showTopSnackBar(
+                Overlay.of(context),
+                CustomSnackBar.info(
+                  message: tr(
+                    'Consulta cancelada e Dra. Joana notificada.',
+                    'Appointment cancelled and Dra. Joana notified.',
+                  ),
+                  backgroundColor: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : const Color(0xFFF43F5E),
+                  textStyle: TextStyle(
+                    color: isHighContrast ? Colors.black : Colors.white,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 15,
+                  ),
+                  borderRadius: const BorderRadius.all(Radius.circular(20)),
+                ),
+                displayDuration: const Duration(seconds: 2),
+              );
+            },
+            child: Text(
+              tr('Sim, Cancelar', 'Yes, Cancel'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   // ==============================================================
-  // CALENDÁRIO INTERATIVO (GRAVA NO FIRESTORE + CHAT + NOTIFICAÇÃO)
+  // CALENDÁRIO INTERATIVO (MARCAR / REMARCAR / CANCELAR CONSULTA)
   // ==============================================================
-  void _showCalendarBottomSheet(DateTime initialDate, String initialTime) {
+  void _showCalendarBottomSheet(
+      DateTime initialDate, String initialTime, bool hasActiveVisit) {
     HapticFeedback.mediumImpact();
     DateTime tempSelectedDate = initialDate;
-    String tempSelectedTime = initialTime;
+    String tempSelectedTime = hasActiveVisit ? initialTime : "9:30 AM";
 
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF141923);
     final textColor = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
@@ -271,7 +421,10 @@ class _CareTabState extends State<CareTab> {
                             borderRadius: BorderRadius.circular(2))),
                   ),
                   const SizedBox(height: 24),
-                  Text(tr('Remarcar Consulta', 'Reschedule Visit'),
+                  Text(
+                      hasActiveVisit
+                          ? tr('Gerir Consulta', 'Manage Appointment')
+                          : tr('Marcar Consulta', 'Book Appointment'),
                       style: TextStyle(
                           color: textColor,
                           fontSize: 22,
@@ -443,7 +596,7 @@ class _CareTabState extends State<CareTab> {
                     }).toList(),
                   ),
 
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 32),
 
                   GestureDetector(
                     onTap: tempSelectedTime.isEmpty
@@ -457,6 +610,7 @@ class _CareTabState extends State<CareTab> {
                             setState(() {
                               _scheduledDate = tempSelectedDate;
                               _scheduledTime = tempSelectedTime;
+                              _hasScheduledVisit = true;
                             });
                             Navigator.pop(sheetCtx);
 
@@ -472,14 +626,15 @@ class _CareTabState extends State<CareTab> {
                                 'time': tempSelectedTime,
                                 'type': tr('Consulta de Endocrinologia',
                                     'Endocrinology Visit'),
+                                'isCancelled': false,
                                 'isCompleted': false,
                                 'updatedBy': _patientName,
                                 'updatedAt': FieldValue.serverTimestamp(),
                               }, SetOptions(merge: true));
 
                               final chatMsg = tr(
-                                '📅 Consulta remarcada por $_patientName para $weekdayStr ($formattedDateStr) às $tempSelectedTime.',
-                                '📅 Appointment rescheduled by $_patientName to $weekdayStr ($formattedDateStr) at $tempSelectedTime.',
+                                '📅 Consulta marcada por $_patientName para $weekdayStr ($formattedDateStr) às $tempSelectedTime.',
+                                '📅 Appointment scheduled by $_patientName for $weekdayStr ($formattedDateStr) at $tempSelectedTime.',
                               );
 
                               await FirebaseFirestore.instance
@@ -498,7 +653,7 @@ class _CareTabState extends State<CareTab> {
                                 messageText: chatMsg,
                               );
                             } catch (e) {
-                              debugPrint('Erro ao remarcar no Firestore: $e');
+                              debugPrint('Erro ao marcar no Firestore: $e');
                             }
 
                             if (!mounted) return;
@@ -506,8 +661,8 @@ class _CareTabState extends State<CareTab> {
                               Overlay.of(context),
                               CustomSnackBar.success(
                                 message: tr(
-                                  'Consulta remarcada e Dra. Joana notificada!',
-                                  'Visit rescheduled and Dra. Joana notified!',
+                                  'Consulta confirmada e Dra. Joana notificada!',
+                                  'Visit confirmed and Dra. Joana notified!',
                                 ),
                                 backgroundColor: isHighContrast
                                     ? const Color(0xFFFFD600)
@@ -564,7 +719,44 @@ class _CareTabState extends State<CareTab> {
                       ),
                     ),
                   ),
-                  const SizedBox(height: 20),
+
+                  if (hasActiveVisit) ...[
+                    const SizedBox(height: 12),
+                    SizedBox(
+                      width: double.infinity,
+                      child: OutlinedButton.icon(
+                        onPressed: () => _confirmCancelAppointment(
+                            sheetCtx, initialDate, initialTime),
+                        icon: Icon(Icons.event_busy_rounded,
+                            size: 18,
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.redAccent),
+                        label: Text(
+                          tr('Cancelar Consulta', 'Cancel Appointment'),
+                          style: TextStyle(
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.redAccent,
+                            fontSize: 15,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                        style: OutlinedButton.styleFrom(
+                          padding: const EdgeInsets.symmetric(vertical: 15),
+                          side: BorderSide(
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : Colors.redAccent.withOpacity(0.6),
+                            width: 1.5,
+                          ),
+                          shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(20)),
+                        ),
+                      ),
+                    ),
+                  ],
+                  const SizedBox(height: 16),
                 ],
               ),
             );
@@ -595,20 +787,26 @@ class _CareTabState extends State<CareTab> {
         builder: (context, snapshot) {
           DateTime displayDate = _scheduledDate;
           String displayTime = _scheduledTime;
+          bool hasActiveVisit = _hasScheduledVisit;
 
           if (snapshot.hasData && snapshot.data!.exists) {
             final data = snapshot.data!.data() as Map<String, dynamic>?;
             if (data != null) {
-              if (data['time'] != null &&
-                  data['time'].toString().isNotEmpty) {
-                displayTime = data['time'].toString();
-              }
-              if (data['date'] != null &&
-                  data['date'].toString().isNotEmpty) {
-                try {
-                  displayDate =
-                      DateFormat('dd/MM/yyyy').parse(data['date'].toString());
-                } catch (_) {}
+              if (data['isCancelled'] == true) {
+                hasActiveVisit = false;
+              } else {
+                if (data['time'] != null &&
+                    data['time'].toString().isNotEmpty) {
+                  displayTime = data['time'].toString();
+                  hasActiveVisit = true;
+                }
+                if (data['date'] != null &&
+                    data['date'].toString().isNotEmpty) {
+                  try {
+                    displayDate =
+                        DateFormat('dd/MM/yyyy').parse(data['date'].toString());
+                  } catch (_) {}
+                }
               }
             }
           }
@@ -789,10 +987,12 @@ class _CareTabState extends State<CareTab> {
                         Expanded(
                           child: ElevatedButton.icon(
                             onPressed: () => _showCalendarBottomSheet(
-                                displayDate, displayTime),
+                                displayDate, displayTime, hasActiveVisit),
                             icon: const Icon(Icons.calendar_today_outlined,
                                 size: 18),
-                            label: Text(tr('Marcar', 'Book Visit')),
+                            label: Text(hasActiveVisit
+                                ? tr('Gerir Visita', 'Manage Visit')
+                                : tr('Marcar', 'Book Visit')),
                             style: ElevatedButton.styleFrom(
                               backgroundColor: isHighContrast
                                   ? const Color(0xFFFFD600)
@@ -878,8 +1078,8 @@ class _CareTabState extends State<CareTab> {
                 children: [
                   Expanded(
                     child: GestureDetector(
-                      onTap: () =>
-                          _showCalendarBottomSheet(displayDate, displayTime),
+                      onTap: () => _showCalendarBottomSheet(
+                          displayDate, displayTime, hasActiveVisit),
                       child: Container(
                         height: 160,
                         padding: const EdgeInsets.all(16),
@@ -935,12 +1135,16 @@ class _CareTabState extends State<CareTab> {
                                         : Colors.white70,
                                     fontSize: 13)),
                             const SizedBox(height: 4),
-                            Text('$formattedDate\n$displayTime',
+                            Text(
+                                hasActiveVisit
+                                    ? '$formattedDate\n$displayTime'
+                                    : tr('Sem consulta\nToca para marcar',
+                                        'No visit booked\nTap to schedule'),
                                 style: TextStyle(
                                     color: isHighContrast
                                         ? const Color(0xFFFFD600)
                                         : Colors.white,
-                                    fontSize: 18,
+                                    fontSize: hasActiveVisit ? 18 : 15,
                                     fontWeight: FontWeight.bold,
                                     height: 1.2)),
                           ],
