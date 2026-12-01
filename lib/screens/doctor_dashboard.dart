@@ -173,6 +173,125 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     }).toList();
   }
 
+  Future<void> _deletePatientFromDatabase(
+      String docId, Map<String, dynamic> appt) async {
+    final String patientName =
+        (appt['patientName'] ?? tr('Paciente', 'Patient')).toString();
+    final String patientId = (appt['patientId'] ?? '').toString();
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(docId)
+          .delete();
+
+      if (patientId.isNotEmpty) {
+        final sosSnap = await FirebaseFirestore.instance
+            .collection('sos_alerts')
+            .where('patientId', isEqualTo: patientId)
+            .get();
+        for (final s in sosSnap.docs) {
+          await s.reference.delete();
+        }
+      }
+
+      if (!mounted) return;
+      showTopSnackBar(
+        Overlay.of(context),
+        CustomSnackBar.success(
+          message: tr(
+            'Doente "$patientName" eliminado da base de dados.',
+            'Patient "$patientName" deleted from database.',
+          ),
+          backgroundColor: isHighContrast
+              ? const Color(0xFFFFD600)
+              : Colors.redAccent,
+          textStyle: TextStyle(
+            color: isHighContrast ? Colors.black : Colors.white,
+            fontWeight: FontWeight.bold,
+            fontSize: 15,
+          ),
+          iconPositionLeft: 12,
+          iconPositionTop: -10,
+          iconRotationAngle: 0,
+          icon: Icon(
+            Icons.delete_outline,
+            color: isHighContrast
+                ? Colors.black.withOpacity(0.5)
+                : Colors.white.withOpacity(0.5),
+            size: 60,
+          ),
+          borderRadius: const BorderRadius.all(Radius.circular(20)),
+        ),
+        displayDuration: const Duration(seconds: 2),
+        reverseAnimationDuration: const Duration(milliseconds: 400),
+        animationDuration: const Duration(milliseconds: 600),
+      );
+    } catch (e) {
+      debugPrint("Erro ao eliminar doente da base de dados: $e");
+    }
+  }
+
+  void _confirmDeletePatientDialog(String docId, Map<String, dynamic> appt) {
+    HapticFeedback.mediumImpact();
+    final String patientName =
+        (appt['patientName'] ?? tr('Paciente', 'Patient')).toString();
+    final dialogBg = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final mainText = isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+
+    showDialog(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: dialogBg,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(20),
+          side: BorderSide(
+              color:
+                  isHighContrast ? const Color(0xFFFFD600) : Colors.white12),
+        ),
+        title: Text(
+          tr('Eliminar Doente?', 'Delete Patient?'),
+          style: TextStyle(color: mainText, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          tr(
+            'Tens a certeza que queres eliminar "$patientName" e os seus dados de marcação da base de dados? Esta ação não pode ser desfeita.',
+            'Are you sure you want to delete "$patientName" and their appointment records from the database? This action cannot be undone.',
+          ),
+          style: const TextStyle(color: Colors.white70, fontSize: 14),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx),
+            child: Text(
+              tr('Cancelar', 'Cancel'),
+              style: const TextStyle(color: Colors.white60),
+            ),
+          ),
+          ElevatedButton.icon(
+            onPressed: () async {
+              HapticFeedback.heavyImpact();
+              Navigator.pop(dialogCtx);
+              await _deletePatientFromDatabase(docId, appt);
+            },
+            icon: const Icon(Icons.delete_forever, size: 18),
+            label: Text(
+              tr('Eliminar', 'Delete'),
+              style: const TextStyle(fontWeight: FontWeight.bold),
+            ),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: Colors.redAccent,
+              foregroundColor: Colors.white,
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(12),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   Widget _buildPatientSearchBar({
     required Color cardColor,
     required Color borderColor,
@@ -1105,6 +1224,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           onCardTapped: () => _openPatientDetail(docId, appt),
           onRescheduleTapped: () => _showCalendarBottomSheet(docId, appt),
           onChatTapped: () => _openPatientChat(docId, appt),
+          onDeleteTapped: () => _confirmDeletePatientDialog(docId, appt),
         );
       }),
       if (_searchQuery.trim().isEmpty) ...[
@@ -1525,6 +1645,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     required VoidCallback onCardTapped,
     required VoidCallback onRescheduleTapped,
     required VoidCallback onChatTapped,
+    required VoidCallback onDeleteTapped,
   }) {
     final double opacity = isCompleted ? 0.4 : 1.0;
 
@@ -1639,7 +1760,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       color: isHighContrast
                           ? const Color(0xFFFFD600)
                           : Colors.white24,
-                      size: 24),
+                      size: 22),
+                ),
+              ),
+              GestureDetector(
+                onTap: onDeleteTapped,
+                child: Container(
+                  padding: const EdgeInsets.all(8),
+                  color: Colors.transparent,
+                  child: Icon(Icons.delete_outline,
+                      color: isHighContrast
+                          ? const Color(0xFFFFD600)
+                          : Colors.redAccent.withOpacity(0.75),
+                      size: 22),
                 ),
               ),
             ],
