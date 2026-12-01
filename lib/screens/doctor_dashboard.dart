@@ -8,6 +8,7 @@ import 'package:top_snackbar_flutter/top_snack_bar.dart';
 import '../app_data.dart';
 import '../fcm_notification_service.dart';
 import 'doctor_chat_screen.dart';
+import 'doctor_patient_detail_screen.dart';
 import 'doctor_profile_screen.dart';
 
 enum GlycemicTrend {
@@ -208,6 +209,19 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           patientInitials: appt['initials'] ?? 'P',
           patientId: (appt['patientId'] ?? docId).toString(),
           initialMessages: const [],
+        ),
+      ),
+    );
+  }
+
+  void _openPatientDetail(String docId, Map<String, dynamic> appt) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DoctorPatientDetailScreen(
+          docId: docId,
+          appointmentData: appt,
+          onReschedulePressed: () => _showCalendarBottomSheet(docId, appt),
         ),
       ),
     );
@@ -976,7 +990,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
           borderColor: borderColor,
           mainTextColor: mainTextColor,
           subTextColor: subTextColor,
-          onCardTapped: () => _showCalendarBottomSheet(docId, appt),
+          onCardTapped: () => _openPatientDetail(docId, appt),
           onChatTapped: () => _openPatientChat(docId, appt),
         );
       }),
