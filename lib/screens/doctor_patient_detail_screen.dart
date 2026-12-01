@@ -1,3 +1,4 @@
+import 'dart:math' as math;
 import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
@@ -27,7 +28,6 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   String _selectedMainTime = '7d';
   String _selectedTrendTime = '7d';
 
-  // Pinch-to-zoom & pan igual ao TrendsScreen
   double minX = 0;
   double maxX = 6;
   double _baseMinX = 0;
@@ -62,47 +62,30 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
 
   bool get _isMaria => _patientName.toLowerCase().contains('maria');
 
-  // --- SELETOR DE TEMPO PRINCIPAL (TOP) ---
+  Color get _clinicalAccent =>
+      isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
+
+  // --- SELETOR DE JANELA TEMPORAL ---
   Widget _buildMainTimeSelector() {
     final times = ['3h', '6h', '12h', '24h', '7d'];
     final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
-    final borderColor =
-        isHighContrast ? const Color(0xFFFFD600) : Colors.transparent;
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.08);
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      padding: const EdgeInsets.all(4),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(30),
-        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 0),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
       ),
       child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: times.map((t) {
           final isSelected = _selectedMainTime == t;
-          const neonGradient =
-              LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)]);
-
-          BoxDecoration? decoration;
-          if (isSelected) {
-            decoration = isHighContrast
-                ? BoxDecoration(
-                    color: const Color(0xFFFFD600),
-                    borderRadius: BorderRadius.circular(24))
-                : BoxDecoration(
-                    gradient: neonGradient,
-                    borderRadius: BorderRadius.circular(24),
-                    boxShadow: [
-                        BoxShadow(
-                            color: const Color(0xFF3B82F6).withOpacity(0.4),
-                            blurRadius: 12,
-                            offset: const Offset(0, 4))
-                      ]);
-          }
-
           final textColor = isSelected
-              ? (isHighContrast ? Colors.black : Colors.white)
-              : (isHighContrast ? Colors.white : Colors.white54);
+              ? Colors.black
+              : (isHighContrast ? Colors.white : Colors.white60);
 
           return Expanded(
             child: GestureDetector(
@@ -119,15 +102,19 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               },
               behavior: HitTestBehavior.opaque,
               child: Container(
-                padding: const EdgeInsets.symmetric(vertical: 12),
-                decoration: decoration,
+                padding: const EdgeInsets.symmetric(vertical: 10),
+                decoration: BoxDecoration(
+                  color: isSelected ? _clinicalAccent : Colors.transparent,
+                  borderRadius: BorderRadius.circular(10),
+                ),
                 child: Center(
                   child: Text(
                     t,
                     style: TextStyle(
                       color: textColor,
+                      fontSize: 13,
                       fontWeight:
-                          isSelected ? FontWeight.bold : FontWeight.normal,
+                          isSelected ? FontWeight.bold : FontWeight.w500,
                     ),
                   ),
                 ),
@@ -145,7 +132,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       final parsed = <double>[];
       for (final item in rawSeries) {
         final v = double.tryParse(item.toString());
-        if (v != null) parsed.add(v.clamp(60.0, 190.0));
+        if (v != null) parsed.add(v.clamp(50.0, 220.0));
       }
       if (parsed.length >= 2) {
         final take =
@@ -162,7 +149,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           ? const [
               FlSpot(0, 118),
               FlSpot(1, 148),
-              FlSpot(2, 165),
+              FlSpot(2, 186),
               FlSpot(3, 152),
               FlSpot(4, 134),
               FlSpot(5, 140),
@@ -171,7 +158,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           : const [
               FlSpot(0, 95),
               FlSpot(1, 130),
-              FlSpot(2, 105),
+              FlSpot(2, 66),
               FlSpot(3, 145),
               FlSpot(4, 110),
               FlSpot(5, 160),
@@ -203,7 +190,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         ? const [
             FlSpot(0, 125),
             FlSpot(1, 140),
-            FlSpot(2, 158),
+            FlSpot(2, 184),
             FlSpot(3, 170),
             FlSpot(4, 146),
             FlSpot(5, 132),
@@ -253,8 +240,6 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
 
   Widget _miniPill(String text) {
     final isSelected = _selectedTrendTime == text;
-    const neonGradient =
-        LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)]);
 
     return GestureDetector(
       onTap: () {
@@ -269,69 +254,80 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         });
       },
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          color: isSelected && isHighContrast
-              ? const Color(0xFFFFD600)
-              : Colors.transparent,
-          gradient: isSelected && !isHighContrast ? neonGradient : null,
-          borderRadius: BorderRadius.circular(16),
+          color: isSelected ? _clinicalAccent : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
         ),
         child: Text(
           text,
           style: TextStyle(
             color: isSelected
-                ? (isHighContrast ? Colors.black : Colors.white)
+                ? Colors.black
                 : (isHighContrast ? Colors.white : Colors.white54),
             fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.normal,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
           ),
         ),
       ),
     );
   }
 
+  // --- GRÁFICO CGM CLÍNICO COM BANDA ALVO 70-180 mg/dL ---
   Widget _buildLineChartCard() {
     final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
     final borderColor = isHighContrast
         ? const Color(0xFFFFD600)
-        : Colors.white.withOpacity(0.05);
+        : Colors.white.withOpacity(0.08);
     final mainTextColor =
         isHighContrast ? const Color(0xFFFFD600) : Colors.white;
     final gridColor = isHighContrast
         ? Colors.white.withOpacity(0.3)
-        : Colors.white.withOpacity(0.05);
+        : Colors.white.withOpacity(0.07);
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
       ),
       child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                tr('Tendência de Glicemia', 'Glucose Trend'),
-                style: TextStyle(
-                  color: mainTextColor,
-                  fontSize: 16,
-                  fontWeight: FontWeight.bold,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    tr('Perfil Ambulatório de Glicose (AGP / CGM)',
+                        'Ambulatory Glucose Profile (AGP / CGM)'),
+                    style: TextStyle(
+                      color: mainTextColor,
+                      fontSize: 15,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    tr('Faixa Alvo Clínica: 70 – 180 mg/dL',
+                        'Clinical Target Range: 70 – 180 mg/dL'),
+                    style: TextStyle(color: _clinicalAccent, fontSize: 11.5),
+                  ),
+                ],
               ),
               Container(
-                padding: const EdgeInsets.all(4),
+                padding: const EdgeInsets.all(3),
                 decoration: BoxDecoration(
                   color: bgColor,
-                  borderRadius: BorderRadius.circular(20),
+                  borderRadius: BorderRadius.circular(10),
                   border: Border.all(
                     color: isHighContrast
                         ? const Color(0xFFFFD600)
-                        : Colors.transparent,
+                        : Colors.white12,
                   ),
                 ),
                 child: Row(
@@ -344,7 +340,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 30),
+          const SizedBox(height: 24),
           LayoutBuilder(
             builder: (context, constraints) {
               final chartWidth =
@@ -385,14 +381,23 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   });
                 },
                 child: SizedBox(
-                  height: 180,
+                  height: 190,
                   child: LineChart(
                     LineChartData(
-                      minY: 60,
-                      maxY: 190,
+                      minY: 50,
+                      maxY: 220,
                       minX: minX,
                       maxX: maxX,
                       clipData: const FlClipData.all(),
+                      rangeAnnotations: RangeAnnotations(
+                        horizontalRangeAnnotations: [
+                          HorizontalRangeAnnotation(
+                            y1: 70,
+                            y2: 180,
+                            color: _clinicalAccent.withOpacity(0.07),
+                          ),
+                        ],
+                      ),
                       lineTouchData: LineTouchData(
                         touchSpotThreshold: 20,
                         handleBuiltInTouches: true,
@@ -401,31 +406,50 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                         show: true,
                         drawVerticalLine: false,
                         horizontalInterval: 10,
-                        getDrawingHorizontalLine: (value) => FlLine(
-                          color: gridColor,
-                          strokeWidth: isHighContrast ? 2 : 1,
-                        ),
+                        getDrawingHorizontalLine: (value) {
+                          if (value == 70.0) {
+                            return FlLine(
+                              color: Colors.redAccent.withOpacity(0.55),
+                              strokeWidth: 1.2,
+                              dashArray: [5, 4],
+                            );
+                          }
+                          if (value == 180.0) {
+                            return FlLine(
+                              color: Colors.amberAccent.withOpacity(0.55),
+                              strokeWidth: 1.2,
+                              dashArray: [5, 4],
+                            );
+                          }
+                          return FlLine(
+                            color: gridColor,
+                            strokeWidth: isHighContrast ? 2 : 1,
+                          );
+                        },
                         checkToShowHorizontalLine: (value) =>
-                            [70.0, 100.0, 140.0, 180.0].contains(value),
+                            [70.0, 110.0, 140.0, 180.0].contains(value),
                       ),
                       titlesData: FlTitlesData(
                         leftTitles: AxisTitles(
                           sideTitles: SideTitles(
                             showTitles: true,
-                            reservedSize: 36,
+                            reservedSize: 38,
                             interval: 10,
                             getTitlesWidget: (value, meta) {
-                              if (![70.0, 100.0, 140.0, 180.0]
+                              if (![70.0, 110.0, 140.0, 180.0]
                                   .contains(value)) {
                                 return const SizedBox();
                               }
+                              Color lblColor = isHighContrast
+                                  ? Colors.white
+                                  : Colors.white60;
+                              if (value == 70.0) lblColor = Colors.redAccent;
+                              if (value == 180.0) lblColor = Colors.amberAccent;
                               return Text(
                                 value.toInt().toString(),
                                 style: TextStyle(
-                                  color: isHighContrast
-                                      ? Colors.white
-                                      : Colors.white70,
-                                  fontSize: 12,
+                                  color: lblColor,
+                                  fontSize: 11,
                                   fontWeight: FontWeight.w600,
                                 ),
                               );
@@ -449,49 +473,39 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                         LineChartBarData(
                           spots: _getSpotsForLineChart(),
                           isCurved: true,
-                          curveSmoothness: 0.35,
-                          color: isHighContrast
-                              ? const Color(0xFFFFD600)
-                              : null,
-                          gradient: isHighContrast
-                              ? null
-                              : const LinearGradient(colors: [
-                                  Color(0xFFE81CFF),
-                                  Color(0xFF40C9FF),
-                                ]),
-                          barWidth: isHighContrast ? 4 : 3,
+                          curveSmoothness: 0.3,
+                          color: _clinicalAccent,
+                          barWidth: isHighContrast ? 4 : 2.8,
                           isStrokeCapRound: true,
                           dotData: FlDotData(
                             show: true,
                             getDotPainter: (spot, percent, barData, index) {
+                              Color dotColor = _clinicalAccent;
+                              if (spot.y < 70) {
+                                dotColor = Colors.redAccent;
+                              } else if (spot.y > 180) {
+                                dotColor = Colors.amberAccent;
+                              }
                               final isLast =
                                   index == _getSpotsForLineChart().length - 1;
                               return FlDotCirclePainter(
-                                radius: isLast ? 5 : 4,
-                                color: isHighContrast
-                                    ? Colors.black
-                                    : Colors.white,
-                                strokeWidth: isLast
-                                    ? (isHighContrast ? 2 : 4)
-                                    : (isHighContrast ? 2 : 0),
-                                strokeColor: isHighContrast
-                                    ? const Color(0xFFFFD600)
-                                    : const Color(0xFF3B82F6).withOpacity(0.5),
+                                radius: isLast ? 5 : 3.5,
+                                color: dotColor,
+                                strokeWidth: 1.5,
+                                strokeColor: const Color(0xFF090C10),
                               );
                             },
                           ),
                           belowBarData: BarAreaData(
                             show: !isHighContrast,
-                            gradient: isHighContrast
-                                ? null
-                                : LinearGradient(
-                                    colors: [
-                                      const Color(0xFFE81CFF).withOpacity(0.2),
-                                      Colors.transparent,
-                                    ],
-                                    begin: Alignment.topCenter,
-                                    end: Alignment.bottomCenter,
-                                  ),
+                            gradient: LinearGradient(
+                              colors: [
+                                _clinicalAccent.withOpacity(0.16),
+                                Colors.transparent,
+                              ],
+                              begin: Alignment.topCenter,
+                              end: Alignment.bottomCenter,
+                            ),
                           ),
                         ),
                       ],
@@ -503,39 +517,29 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           ),
           const SizedBox(height: 10),
           Row(
-            mainAxisAlignment: MainAxisAlignment.center,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Icon(
-                Icons.pinch,
-                color: isHighContrast ? Colors.white : Colors.white54,
-                size: 14,
+              Row(
+                children: [
+                  _legendDot(Colors.redAccent, '<70 Hipo'),
+                  const SizedBox(width: 12),
+                  _legendDot(_clinicalAccent, '70–180 Alvo'),
+                  const SizedBox(width: 12),
+                  _legendDot(Colors.amberAccent, '>180 Hiper'),
+                ],
               ),
-              const SizedBox(width: 6),
-              Text(
-                tr('Pinça para zoom / Arrasta para mover',
-                    'Pinch to zoom / Drag to pan'),
-                style: TextStyle(
-                  color: isHighContrast ? Colors.white : Colors.white54,
-                  fontSize: 11,
-                  fontStyle: FontStyle.italic,
-                ),
-              ),
-              if (_isZoomed) ...[
-                const SizedBox(width: 12),
+              if (_isZoomed)
                 GestureDetector(
                   onTap: _resetZoom,
                   child: Text(
-                    tr('Repor', 'Reset'),
+                    tr('Repor zoom', 'Reset zoom'),
                     style: TextStyle(
-                      color: isHighContrast
-                          ? const Color(0xFFFFD600)
-                          : const Color(0xFF3B82F6),
+                      color: _clinicalAccent,
                       fontSize: 11,
                       fontWeight: FontWeight.bold,
                     ),
                   ),
                 ),
-              ],
             ],
           ),
         ],
@@ -543,118 +547,218 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     );
   }
 
-  // --- GRID DE ESTATÍSTICAS (IGUAL AO TRENDS SCREEN) ---
-  Widget _buildStatsGrid() {
-    final spots = _getSpotsForLineChart();
-    final int avgGlucose = _summary['lastGlucose'] != null
-        ? (int.tryParse(_summary['lastGlucose'].toString()) ?? 124)
-        : (spots.map((s) => s.y).reduce((a, b) => a + b) / spots.length)
-            .round();
-    final String tirValue = _summary['tirPercent'] != null
-        ? _summary['tirPercent'].toString()
-        : (_isMaria ? '76' : '82');
-    final String hba1cValue =
-        ((avgGlucose + 46.7) / 28.7).toStringAsFixed(1);
-
+  Widget _legendDot(Color color, String label) {
     return Row(
       children: [
-        Expanded(
-            child: _statCard(
-                tr('Glicemia Média', 'Avg Glucose'), '$avgGlucose', 'mg/dL')),
-        const SizedBox(width: 12),
-        Expanded(
-            child: _statCard(tr('Tempo no Alvo', 'Time in Range'), tirValue, '%',
-                valueColor: isHighContrast
-                    ? const Color(0xFFFFD600)
-                    : const Color(0xFF2DD4BF))),
-        const SizedBox(width: 12),
-        Expanded(
-            child:
-                _statCard(tr('HbA1c Est.', 'Est. HbA1c'), hba1cValue, '%')),
+        Container(
+          width: 8,
+          height: 8,
+          decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+        ),
+        const SizedBox(width: 5),
+        Text(label,
+            style: const TextStyle(color: Colors.white60, fontSize: 11)),
       ],
     );
   }
 
-  Widget _statCard(String title, String value, String unit,
-      {Color? valueColor}) {
+  // --- INDICADORES MÉDICOS + BARRA DE DISTRIBUIÇÃO TIR ---
+  Widget _buildClinicalMetricsCard() {
+    final spots = _getSpotsForLineChart();
+    final values = spots.map((s) => s.y).toList();
+    final double mean = values.reduce((a, b) => a + b) / values.length;
+    final int avgGlucose = _summary['lastGlucose'] != null
+        ? (int.tryParse(_summary['lastGlucose'].toString()) ?? mean.round())
+        : mean.round();
+
+    final double variance = values
+            .map((v) => math.pow(v - mean, 2))
+            .reduce((a, b) => a + b) /
+        values.length;
+    final double cvPercent =
+        mean > 0 ? (math.sqrt(variance) / mean) * 100.0 : 28.0;
+
+    final int tirInt = _summary['tirPercent'] != null
+        ? (int.tryParse(_summary['tirPercent'].toString()) ?? 82)
+        : (_isMaria ? 76 : 82);
+    final int hypoInt =
+        int.tryParse((_summary['recentHypos'] ?? (_isMaria ? '3' : '4'))
+                .toString()) ??
+            4;
+    final int hyperInt = (100 - tirInt - hypoInt).clamp(0, 100);
+    final String gmiValue = ((avgGlucose + 46.7) / 28.7).toStringAsFixed(1);
+
     final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
     final borderColor = isHighContrast
         ? const Color(0xFFFFD600)
-        : Colors.white.withOpacity(0.05);
+        : Colors.white.withOpacity(0.08);
     final mainTextColor =
         isHighContrast ? const Color(0xFFFFD600) : Colors.white;
-    final finalValueColor = valueColor ?? mainTextColor;
-
-    return Container(
-      padding: const EdgeInsets.symmetric(vertical: 16, horizontal: 12),
-      decoration: BoxDecoration(
-          color: cardColor,
-          borderRadius: BorderRadius.circular(20),
-          border:
-              Border.all(color: borderColor, width: isHighContrast ? 2 : 1)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(title,
-              style: TextStyle(
-                  color: isHighContrast ? Colors.white : Colors.white54,
-                  fontSize: 12)),
-          const SizedBox(height: 8),
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.baseline,
-            textBaseline: TextBaseline.alphabetic,
-            children: [
-              Text(value,
-                  style: TextStyle(
-                      color: finalValueColor,
-                      fontSize: 24,
-                      fontWeight: FontWeight.bold)),
-              const SizedBox(width: 2),
-              Text(unit,
-                  style: TextStyle(
-                      color: isHighContrast ? Colors.white : Colors.white54,
-                      fontSize: 10)),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  // --- GRÁFICO DE BARRAS (PADRÃO DIÁRIO) ---
-  Widget _buildBarChartCard() {
-    final barHeights = _getHeightsForBarChart();
-    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
-    final borderColor = isHighContrast
-        ? const Color(0xFFFFD600)
-        : Colors.white.withOpacity(0.05);
-    final mainTextColor =
-        isHighContrast ? const Color(0xFFFFD600) : Colors.white;
-    final gridColor = isHighContrast
-        ? Colors.white.withOpacity(0.3)
-        : Colors.white.withOpacity(0.05);
 
     return Container(
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(tr('Padrão Diário', 'Daily Pattern'),
+          Row(
+            children: [
+              Expanded(
+                child: _metricColumn(
+                  tr('Glicemia Média', 'Mean Glucose'),
+                  '$avgGlucose',
+                  'mg/dL',
+                  mainTextColor,
+                ),
+              ),
+              Expanded(
+                child: _metricColumn(
+                  tr('GMI / HbA1c Est.', 'GMI / Est. HbA1c'),
+                  gmiValue,
+                  '%',
+                  mainTextColor,
+                ),
+              ),
+              Expanded(
+                child: _metricColumn(
+                  tr('Variabilidade (CV)', 'Variability (CV)'),
+                  cvPercent.toStringAsFixed(0),
+                  '% (alvo <36%)',
+                  cvPercent <= 36 ? _clinicalAccent : Colors.amberAccent,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 18),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(
+                tr('Distribuição Tempo no Alvo (TIR)',
+                    'Time in Range Distribution (TIR)'),
+                style: const TextStyle(color: Colors.white70, fontSize: 12),
+              ),
+              Text(
+                '$tirInt% ${tr('no alvo', 'in range')}',
+                style: TextStyle(
+                  color: _clinicalAccent,
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 8),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(8),
+            child: SizedBox(
+              height: 12,
+              child: Row(
+                children: [
+                  if (hypoInt > 0)
+                    Expanded(
+                      flex: hypoInt,
+                      child: Container(color: Colors.redAccent),
+                    ),
+                  Expanded(
+                    flex: tirInt,
+                    child: Container(color: _clinicalAccent),
+                  ),
+                  if (hyperInt > 0)
+                    Expanded(
+                      flex: hyperInt,
+                      child: Container(color: Colors.amberAccent),
+                    ),
+                ],
+              ),
+            ),
+          ),
+          const SizedBox(height: 8),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text('<70: $hypoInt%',
+                  style:
+                      const TextStyle(color: Colors.redAccent, fontSize: 11)),
+              Text('70–180: $tirInt%',
+                  style: TextStyle(color: _clinicalAccent, fontSize: 11)),
+              Text('>180: $hyperInt%',
+                  style:
+                      const TextStyle(color: Colors.amberAccent, fontSize: 11)),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _metricColumn(
+      String label, String value, String unit, Color valueColor) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(label,
+            style: const TextStyle(color: Colors.white54, fontSize: 11.5)),
+        const SizedBox(height: 4),
+        Row(
+          crossAxisAlignment: CrossAxisAlignment.baseline,
+          textBaseline: TextBaseline.alphabetic,
+          children: [
+            Text(value,
+                style: TextStyle(
+                    color: valueColor,
+                    fontSize: 22,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(unit,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(color: Colors.white54, fontSize: 10.5)),
+            ),
+          ],
+        ),
+      ],
+    );
+  }
+
+  // --- GRÁFICO DE BARRAS (PADRÃO HORÁRIO) ---
+  Widget _buildBarChartCard() {
+    final barHeights = _getHeightsForBarChart();
+    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.08);
+    final mainTextColor =
+        isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+    final gridColor = isHighContrast
+        ? Colors.white.withOpacity(0.3)
+        : Colors.white.withOpacity(0.07);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Padrão Horário (24h)', 'Hourly Pattern (24h)'),
               style: TextStyle(
                   color: mainTextColor,
-                  fontSize: 16,
+                  fontSize: 15,
                   fontWeight: FontWeight.bold)),
-          const SizedBox(height: 24),
+          const SizedBox(height: 20),
           SizedBox(
-            height: 140,
+            height: 130,
             child: BarChart(
               BarChartData(
-                maxY: 190,
+                maxY: 200,
                 barTouchData: BarTouchData(
                   enabled: true,
                   handleBuiltInTouches: true,
@@ -666,7 +770,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   getDrawingHorizontalLine: (value) => FlLine(
                       color: gridColor, strokeWidth: isHighContrast ? 2 : 1),
                   checkToShowHorizontalLine: (value) =>
-                      [70.0, 100.0, 140.0, 180.0].contains(value),
+                      [70.0, 140.0, 180.0].contains(value),
                 ),
                 titlesData: FlTitlesData(
                   leftTitles: AxisTitles(
@@ -675,14 +779,14 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                       reservedSize: 36,
                       interval: 10,
                       getTitlesWidget: (value, meta) {
-                        if (![70.0, 100.0, 140.0, 180.0].contains(value)) {
+                        if (![70.0, 140.0, 180.0].contains(value)) {
                           return const SizedBox();
                         }
                         return Text(value.toInt().toString(),
                             style: TextStyle(
                                 color: isHighContrast
                                     ? Colors.white
-                                    : Colors.white70,
+                                    : Colors.white60,
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600));
                       },
@@ -722,22 +826,21 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                 ),
                 borderData: FlBorderData(show: false),
                 barGroups: List.generate(25, (index) {
+                  final double val = barHeights[index].toDouble();
+                  Color barColor = _clinicalAccent;
+                  if (val < 70) {
+                    barColor = Colors.redAccent;
+                  } else if (val > 180) {
+                    barColor = Colors.amberAccent;
+                  }
                   return BarChartGroupData(
                     x: index,
                     barRods: [
                       BarChartRodData(
-                        toY: barHeights[index].toDouble(),
+                        toY: val,
                         width: 6,
-                        color:
-                            isHighContrast ? const Color(0xFFFFD600) : null,
-                        gradient: isHighContrast
-                            ? null
-                            : const LinearGradient(
-                                colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
-                                begin: Alignment.bottomCenter,
-                                end: Alignment.topCenter,
-                              ),
-                        borderRadius: BorderRadius.circular(4),
+                        color: barColor,
+                        borderRadius: BorderRadius.circular(3),
                       )
                     ],
                   );
@@ -797,7 +900,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       padding: const EdgeInsets.all(20),
       decoration: BoxDecoration(
         color: cardColor,
-        borderRadius: BorderRadius.circular(24),
+        borderRadius: BorderRadius.circular(20),
         border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
       ),
       child: Column(
@@ -869,10 +972,9 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     final mainTextColor =
         isHighContrast ? const Color(0xFFFFD600) : Colors.white;
     final subTextColor = isHighContrast ? Colors.white70 : Colors.white54;
-    final accent =
-        isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
-    final borderColor =
-        isHighContrast ? accent : Colors.white.withOpacity(0.05);
+    final borderColor = isHighContrast
+        ? _clinicalAccent
+        : Colors.white.withOpacity(0.08);
 
     final trendInfo = GlycemicRocTrend.fromPoints(
       const [],
@@ -893,22 +995,34 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           children: [
             CircleAvatar(
               radius: 16,
-              backgroundColor: accent.withOpacity(0.2),
+              backgroundColor: _clinicalAccent.withOpacity(0.2),
               child: Text(
                 _initials,
                 style: TextStyle(
-                    color: accent, fontWeight: FontWeight.bold, fontSize: 13),
+                    color: _clinicalAccent,
+                    fontWeight: FontWeight.bold,
+                    fontSize: 13),
               ),
             ),
             const SizedBox(width: 10),
             Expanded(
-              child: Text(
-                _patientName,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                    color: mainTextColor,
-                    fontWeight: FontWeight.bold,
-                    fontSize: 19),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    _patientName,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        color: mainTextColor,
+                        fontWeight: FontWeight.bold,
+                        fontSize: 18),
+                  ),
+                  Text(
+                    tr('Diabetes Tipo 1 • Ficha Clínica',
+                        'Type 1 Diabetes • Clinical Record'),
+                    style: TextStyle(color: subTextColor, fontSize: 11),
+                  ),
+                ],
               ),
             ),
           ],
@@ -929,10 +1043,12 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                 ),
               );
             },
-            icon: Icon(Icons.chat_bubble_outline, size: 18, color: accent),
+            icon: Icon(Icons.chat_bubble_outline,
+                size: 18, color: _clinicalAccent),
             label: Text(
               tr('Chat', 'Chat'),
-              style: TextStyle(color: accent, fontWeight: FontWeight.bold),
+              style: TextStyle(
+                  color: _clinicalAccent, fontWeight: FontWeight.bold),
             ),
           ),
           const SizedBox(width: 8),
@@ -963,7 +1079,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                         const SizedBox(height: 16),
                         _buildLineChartCard(),
                         const SizedBox(height: 16),
-                        _buildStatsGrid(),
+                        _buildClinicalMetricsCard(),
                         const SizedBox(height: 16),
                         _buildBarChartCard(),
                       ],
@@ -986,7 +1102,7 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               const SizedBox(height: 16),
               _buildLineChartCard(),
               const SizedBox(height: 16),
-              _buildStatsGrid(),
+              _buildClinicalMetricsCard(),
               const SizedBox(height: 16),
               _buildBarChartCard(),
               const SizedBox(height: 16),
