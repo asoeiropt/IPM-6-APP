@@ -53,6 +53,163 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     return days[date.weekday - 1];
   }
 
+  Map<String, dynamic> _extractClinicalSummary(Map<String, dynamic> appt) {
+    final nested = appt['clinicalSummary'];
+    if (nested is Map<String, dynamic>) {
+      return nested;
+    }
+    return appt;
+  }
+
+  void _openPatientChat(String docId, Map<String, dynamic> appt) {
+    Navigator.push(
+      context,
+      MaterialPageRoute(
+        builder: (_) => DoctorChatScreen(
+          patientName: appt['patientName'] ?? tr('Paciente', 'Patient'),
+          patientInitials: appt['initials'] ?? 'P',
+          patientId: (appt['patientId'] ?? docId).toString(),
+          initialMessages: const [],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildPreConsultationCard({
+    required Map<String, dynamic> appt,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    final summary = _extractClinicalSummary(appt);
+    final String tir =
+        summary['tirPercent'] != null ? '${summary['tirPercent']}%' : '--';
+    final int recentHypos =
+        int.tryParse((summary['recentHypos'] ?? '0').toString()) ?? 0;
+    final int highBolusCount =
+        int.tryParse((summary['highBolusCount'] ?? '0').toString()) ?? 0;
+    final String contextNote = (summary['contextNote'] ??
+            tr('Sem nota de contexto registada', 'No context note recorded'))
+        .toString();
+    final String glucoseInfo = summary['lastGlucose'] != null
+        ? '${summary['lastGlucose']} mg/dL ${summary['trendArrow'] ?? ''}'.trim()
+        : '--';
+
+    final accent =
+        isHighContrast ? const Color(0xFFFFD600) : const Color(0xFF2DD4BF);
+    final warnColor =
+        isHighContrast ? const Color(0xFFFFD600) : Colors.amberAccent;
+
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(14),
+      decoration: BoxDecoration(
+        color: isHighContrast ? Colors.black : Colors.white.withOpacity(0.04),
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(
+          color: isHighContrast ? accent : Colors.white12,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.assignment_ind_outlined, size: 18, color: accent),
+              const SizedBox(width: 8),
+              Text(
+                tr('Resumo Clínico Pré-Consulta', 'Pre-Consultation Summary'),
+                style: TextStyle(
+                  color: mainTextColor,
+                  fontWeight: FontWeight.bold,
+                  fontSize: 14,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: _buildMetricTile(
+                  label: tr('Tempo no Alvo (TIR)', 'Time in Range (TIR)'),
+                  value: tir,
+                  valueColor: accent,
+                  subTextColor: subTextColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildMetricTile(
+                  label: tr('Hipos Recentes', 'Recent Hypos'),
+                  value: '$recentHypos',
+                  valueColor: recentHypos > 0 ? warnColor : mainTextColor,
+                  subTextColor: subTextColor,
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: _buildMetricTile(
+                  label: tr('Bólus ≥ 15U', 'Bolus ≥ 15U'),
+                  value: '$highBolusCount',
+                  valueColor: highBolusCount > 0 ? warnColor : mainTextColor,
+                  subTextColor: subTextColor,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            '${tr('Última leitura', 'Latest reading')}: $glucoseInfo',
+            style: TextStyle(color: subTextColor, fontSize: 12),
+          ),
+          const SizedBox(height: 4),
+          Text(
+            '${tr('Contexto', 'Context')}: $contextNote',
+            style: TextStyle(color: mainTextColor, fontSize: 12.5),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMetricTile({
+    required String label,
+    required String value,
+    required Color valueColor,
+    required Color subTextColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+      decoration: BoxDecoration(
+        color: isHighContrast ? Colors.black : Colors.white.withOpacity(0.03),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(
+          color: isHighContrast ? Colors.white24 : Colors.white10,
+        ),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            value,
+            style: TextStyle(
+              color: valueColor,
+              fontWeight: FontWeight.bold,
+              fontSize: 16,
+            ),
+          ),
+          const SizedBox(height: 2),
+          Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: subTextColor, fontSize: 11),
+          ),
+        ],
+      ),
+    );
+  }
+
   Future<void> _rescheduleAppointment({
     required String docId,
     required Map<String, dynamic> appt,
@@ -122,7 +279,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
       builder: (sheetCtx) {
         return StatefulBuilder(
           builder: (BuildContext context, StateSetter setModalState) {
-            return Padding(
+            return SingleChildScrollView(
               padding: const EdgeInsets.all(24.0),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
@@ -136,22 +293,63 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                             color: Colors.white24,
                             borderRadius: BorderRadius.circular(2))),
                   ),
-                  const SizedBox(height: 24),
-                  Text(tr('Remarcar Consulta', 'Reschedule Appointment'),
-                      style: TextStyle(
-                          color: textColor,
-                          fontSize: 22,
-                          fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 8),
-                  Text(
-                      tr(
-                        'Seleciona uma data e hora para ${appt['patientName']}.',
-                        'Select a date and time for ${appt['patientName']}.',
+                  const SizedBox(height: 20),
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Expanded(
+                        child: Text(
+                          tr('Remarcar Consulta', 'Reschedule Appointment'),
+                          style: TextStyle(
+                            color: textColor,
+                            fontSize: 22,
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
                       ),
-                      style: TextStyle(
-                          color: isHighContrast ? Colors.white : Colors.white54,
-                          fontSize: 14)),
-                  const SizedBox(height: 24),
+                      TextButton.icon(
+                        onPressed: () {
+                          Navigator.pop(sheetCtx);
+                          _openPatientChat(docId, appt);
+                        },
+                        icon: Icon(
+                          Icons.chat_bubble_outline,
+                          size: 18,
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : const Color(0xFF2DD4BF),
+                        ),
+                        label: Text(
+                          tr('Abrir Chat', 'Open Chat'),
+                          style: TextStyle(
+                            color: isHighContrast
+                                ? const Color(0xFFFFD600)
+                                : const Color(0xFF2DD4BF),
+                            fontWeight: FontWeight.bold,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 6),
+                  Text(
+                    tr(
+                      'Seleciona uma data e hora para ${appt['patientName']}.',
+                      'Select a date and time for ${appt['patientName']}.',
+                    ),
+                    style: TextStyle(
+                      color: isHighContrast ? Colors.white : Colors.white54,
+                      fontSize: 14,
+                    ),
+                  ),
+                  const SizedBox(height: 16),
+                  _buildPreConsultationCard(
+                    appt: appt,
+                    mainTextColor: textColor,
+                    subTextColor:
+                        isHighContrast ? Colors.white70 : Colors.white54,
+                  ),
+                  const SizedBox(height: 20),
                   SizedBox(
                     height: 80,
                     child: ListView.builder(
@@ -225,13 +423,13 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       },
                     ),
                   ),
-                  const SizedBox(height: 32),
+                  const SizedBox(height: 28),
                   Text(tr('Horários Disponíveis', 'Available Slots'),
                       style: TextStyle(
                           color: textColor,
                           fontSize: 16,
                           fontWeight: FontWeight.bold)),
-                  const SizedBox(height: 16),
+                  const SizedBox(height: 14),
                   Wrap(
                     spacing: 12,
                     runSpacing: 12,
@@ -303,7 +501,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       );
                     }).toList(),
                   ),
-                  const SizedBox(height: 40),
+                  const SizedBox(height: 32),
                   GestureDetector(
                     onTap: tempSelectedTime.isEmpty
                         ? null
@@ -721,6 +919,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                     ...docs.map((doc) {
                       final appt = doc.data() as Map<String, dynamic>;
                       final docId = doc.id;
+                      final summary = _extractClinicalSummary(appt);
 
                       Color statusColor = const Color(0xFF2DD4BF);
                       if (appt['initials'] == 'MS') {
@@ -730,35 +929,43 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                       final String dateLabel =
                           appt['date'] != null ? ' • ${appt['date']}' : '';
 
+                      final String tirStr = summary['tirPercent'] != null
+                          ? 'TIR ${summary['tirPercent']}%'
+                          : '';
+                      final int hypos = int.tryParse(
+                              (summary['recentHypos'] ?? '0').toString()) ??
+                          0;
+                      final int highBolus = int.tryParse(
+                              (summary['highBolusCount'] ?? '0').toString()) ??
+                          0;
+                      final String ctxShort =
+                          (summary['contextNote'] ?? '').toString();
+
+                      final List<String> pills = [
+                        if (tirStr.isNotEmpty) tirStr,
+                        if (hypos > 0) tr('$hypos hypo(s)', '$hypos hypo(s)'),
+                        if (highBolus > 0)
+                          tr('$highBolus bólus ≥15U', '$highBolus bolus ≥15U'),
+                        if (ctxShort.isNotEmpty) ctxShort,
+                      ];
+
                       return _buildPatientSlot(
-                          time: appt['time'] ?? '9:30 AM',
-                          patientName:
-                              appt['patientName'] ?? tr('Paciente', 'Patient'),
-                          type:
-                              '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
-                          statusColor: statusColor,
-                          isCompleted: appt['isCompleted'] ?? false,
-                          cardColor: cardColor,
-                          borderColor: borderColor,
-                          mainTextColor: mainTextColor,
-                          subTextColor: subTextColor,
-                          onCardTapped: () =>
-                              _showCalendarBottomSheet(docId, appt),
-                          onChatTapped: () {
-                            Navigator.push(
-                                context,
-                                MaterialPageRoute(
-                                    builder: (_) => DoctorChatScreen(
-                                          patientName: appt['patientName'] ??
-                                              tr('Paciente', 'Patient'),
-                                          patientInitials:
-                                              appt['initials'] ?? 'P',
-                                          patientId:
-                                              (appt['patientId'] ?? docId)
-                                                  .toString(),
-                                          initialMessages: const [],
-                                        )));
-                          });
+                        time: appt['time'] ?? '9:30 AM',
+                        patientName:
+                            appt['patientName'] ?? tr('Paciente', 'Patient'),
+                        type:
+                            '${appt['type'] ?? tr('Consulta', 'Appointment')}$dateLabel',
+                        summaryPills: pills,
+                        statusColor: statusColor,
+                        isCompleted: appt['isCompleted'] ?? false,
+                        cardColor: cardColor,
+                        borderColor: borderColor,
+                        mainTextColor: mainTextColor,
+                        subTextColor: subTextColor,
+                        onCardTapped: () =>
+                            _showCalendarBottomSheet(docId, appt),
+                        onChatTapped: () => _openPatientChat(docId, appt),
+                      );
                     }),
                   const SizedBox(height: 12),
                   Container(
@@ -806,6 +1013,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
     required String time,
     required String patientName,
     required String type,
+    required List<String> summaryPills,
     required Color statusColor,
     required bool isCompleted,
     required Color cardColor,
@@ -845,7 +1053,7 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
               ),
               Container(
                 width: 3,
-                height: 40,
+                height: 44,
                 color: isCompleted
                     ? Colors.grey
                     : (isHighContrast
@@ -865,6 +1073,39 @@ class _DoctorDashboardState extends State<DoctorDashboard> {
                     const SizedBox(height: 2),
                     Text(isCompleted ? tr('Concluída', 'Completed') : type,
                         style: TextStyle(color: subTextColor, fontSize: 13)),
+                    if (!isCompleted && summaryPills.isNotEmpty) ...[
+                      const SizedBox(height: 8),
+                      Wrap(
+                        spacing: 6,
+                        runSpacing: 6,
+                        children: summaryPills.map((pill) {
+                          return Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 8, vertical: 3),
+                            decoration: BoxDecoration(
+                              color: isHighContrast
+                                  ? Colors.black
+                                  : Colors.white.withOpacity(0.06),
+                              borderRadius: BorderRadius.circular(8),
+                              border: Border.all(
+                                color: isHighContrast
+                                    ? const Color(0xFFFFD600)
+                                    : Colors.white12,
+                              ),
+                            ),
+                            child: Text(
+                              pill,
+                              style: TextStyle(
+                                color: isHighContrast
+                                    ? const Color(0xFFFFD600)
+                                    : Colors.white70,
+                                fontSize: 11,
+                              ),
+                            ),
+                          );
+                        }).toList(),
+                      ),
+                    ],
                   ],
                 ),
               ),
