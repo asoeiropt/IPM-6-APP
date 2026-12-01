@@ -24,6 +24,7 @@ class DoctorPatientDetailScreen extends StatefulWidget {
 }
 
 class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
+  String _selectedMainTime = '7d';
   String _selectedTrendTime = '7d';
 
   // Pinch-to-zoom & pan igual ao TrendsScreen
@@ -61,6 +62,83 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
 
   bool get _isMaria => _patientName.toLowerCase().contains('maria');
 
+  // --- SELETOR DE TEMPO PRINCIPAL (TOP) ---
+  Widget _buildMainTimeSelector() {
+    final times = ['3h', '6h', '12h', '24h', '7d'];
+    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final borderColor =
+        isHighContrast ? const Color(0xFFFFD600) : Colors.transparent;
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 4),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 0),
+      ),
+      child: Row(
+        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+        children: times.map((t) {
+          final isSelected = _selectedMainTime == t;
+          const neonGradient =
+              LinearGradient(colors: [Color(0xFF8B5CF6), Color(0xFF3B82F6)]);
+
+          BoxDecoration? decoration;
+          if (isSelected) {
+            decoration = isHighContrast
+                ? BoxDecoration(
+                    color: const Color(0xFFFFD600),
+                    borderRadius: BorderRadius.circular(24))
+                : BoxDecoration(
+                    gradient: neonGradient,
+                    borderRadius: BorderRadius.circular(24),
+                    boxShadow: [
+                        BoxShadow(
+                            color: const Color(0xFF3B82F6).withOpacity(0.4),
+                            blurRadius: 12,
+                            offset: const Offset(0, 4))
+                      ]);
+          }
+
+          final textColor = isSelected
+              ? (isHighContrast ? Colors.black : Colors.white)
+              : (isHighContrast ? Colors.white : Colors.white54);
+
+          return Expanded(
+            child: GestureDetector(
+              onTap: () {
+                HapticFeedback.selectionClick();
+                setState(() {
+                  _selectedMainTime = t;
+                  if (t == '24h' || t == '7d') {
+                    _selectedTrendTime = t;
+                  }
+                  minX = 0;
+                  maxX = 6;
+                });
+              },
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                decoration: decoration,
+                child: Center(
+                  child: Text(
+                    t,
+                    style: TextStyle(
+                      color: textColor,
+                      fontWeight:
+                          isSelected ? FontWeight.bold : FontWeight.normal,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          );
+        }).toList(),
+      ),
+    );
+  }
+
   List<FlSpot> _getSpotsForLineChart() {
     final rawSeries = _summary['recentGlucoseSeries'];
     if (rawSeries is List && rawSeries.length >= 2) {
@@ -70,9 +148,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         if (v != null) parsed.add(v.clamp(60.0, 190.0));
       }
       if (parsed.length >= 2) {
-        final take = parsed.length > 7
-            ? parsed.sublist(parsed.length - 7)
-            : parsed;
+        final take =
+            parsed.length > 7 ? parsed.sublist(parsed.length - 7) : parsed;
         return List.generate(
           take.length,
           (i) => FlSpot(i * (6.0 / (take.length - 1)), take[i]),
@@ -184,6 +261,9 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         HapticFeedback.selectionClick();
         setState(() {
           _selectedTrendTime = text;
+          if (text == '24h' || text == '7d') {
+            _selectedMainTime = text;
+          }
           minX = 0;
           maxX = 6;
         });
@@ -463,6 +543,165 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     );
   }
 
+  // --- GRÁFICO DE BARRAS (PADRÃO DIÁRIO) ---
+  Widget _buildBarChartCard() {
+    final barHeights = _getHeightsForBarChart();
+    final cardColor = isHighContrast ? Colors.black : const Color(0xFF141923);
+    final borderColor = isHighContrast
+        ? const Color(0xFFFFD600)
+        : Colors.white.withOpacity(0.05);
+    final mainTextColor =
+        isHighContrast ? const Color(0xFFFFD600) : Colors.white;
+    final gridColor = isHighContrast
+        ? Colors.white.withOpacity(0.3)
+        : Colors.white.withOpacity(0.05);
+
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(tr('Padrão Diário', 'Daily Pattern'),
+              style: TextStyle(
+                  color: mainTextColor,
+                  fontSize: 16,
+                  fontWeight: FontWeight.bold)),
+          const SizedBox(height: 24),
+          SizedBox(
+            height: 140,
+            child: BarChart(
+              BarChartData(
+                maxY: 190,
+                barTouchData: BarTouchData(
+                  enabled: true,
+                  handleBuiltInTouches: true,
+                ),
+                gridData: FlGridData(
+                  show: true,
+                  drawVerticalLine: false,
+                  horizontalInterval: 10,
+                  getDrawingHorizontalLine: (value) => FlLine(
+                      color: gridColor, strokeWidth: isHighContrast ? 2 : 1),
+                  checkToShowHorizontalLine: (value) =>
+                      [70.0, 100.0, 140.0, 180.0].contains(value),
+                ),
+                titlesData: FlTitlesData(
+                  leftTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      reservedSize: 36,
+                      interval: 10,
+                      getTitlesWidget: (value, meta) {
+                        if (![70.0, 100.0, 140.0, 180.0].contains(value)) {
+                          return const SizedBox();
+                        }
+                        return Text(value.toInt().toString(),
+                            style: TextStyle(
+                                color: isHighContrast
+                                    ? Colors.white
+                                    : Colors.white70,
+                                fontSize: 10,
+                                fontWeight: FontWeight.w600));
+                      },
+                    ),
+                  ),
+                  bottomTitles: AxisTitles(
+                    sideTitles: SideTitles(
+                      showTitles: true,
+                      getTitlesWidget: (value, meta) {
+                        const labels = [
+                          '12 AM',
+                          '6 AM',
+                          '12 PM',
+                          '6 PM',
+                          '12 AM'
+                        ];
+                        if (value.toInt() % 6 == 0 &&
+                            value.toInt() ~/ 6 < labels.length) {
+                          return Padding(
+                            padding: const EdgeInsets.only(top: 8.0),
+                            child: Text(labels[value.toInt() ~/ 6],
+                                style: TextStyle(
+                                    color: isHighContrast
+                                        ? Colors.white
+                                        : Colors.white54,
+                                    fontSize: 10)),
+                          );
+                        }
+                        return const SizedBox();
+                      },
+                    ),
+                  ),
+                  topTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                  rightTitles: const AxisTitles(
+                      sideTitles: SideTitles(showTitles: false)),
+                ),
+                borderData: FlBorderData(show: false),
+                barGroups: List.generate(25, (index) {
+                  return BarChartGroupData(
+                    x: index,
+                    barRods: [
+                      BarChartRodData(
+                        toY: barHeights[index].toDouble(),
+                        width: 6,
+                        color:
+                            isHighContrast ? const Color(0xFFFFD600) : null,
+                        gradient: isHighContrast
+                            ? null
+                            : const LinearGradient(
+                                colors: [Color(0xFF3B82F6), Color(0xFF8B5CF6)],
+                                begin: Alignment.bottomCenter,
+                                end: Alignment.topCenter,
+                              ),
+                        borderRadius: BorderRadius.circular(4),
+                      )
+                    ],
+                  );
+                }),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  List<int> _getHeightsForBarChart() {
+    switch (_selectedMainTime) {
+      case '3h':
+        return [
+          100, 105, 110, 120, 115, 110, 105, 100, 95, 105, 115, 125, 135, 140,
+          130, 120, 110, 105, 100, 95, 105, 115, 120, 110, 105
+        ];
+      case '6h':
+        return [
+          90, 98, 108, 118, 125, 132, 128, 120, 112, 104, 98, 92, 96, 105, 115,
+          126, 136, 130, 122, 114, 106, 100, 108, 112, 106
+        ];
+      case '12h':
+        return [
+          80, 90, 100, 110, 130, 140, 135, 125, 115, 105, 95, 85, 90, 100, 110,
+          120, 130, 125, 115, 105, 95, 85, 90, 100, 110
+        ];
+      case '24h':
+        return [
+          75, 82, 92, 108, 118, 134, 126, 112, 138, 128, 116, 102, 96, 104, 114,
+          124, 142, 132, 118, 140, 126, 112, 128, 114, 102
+        ];
+      default:
+        return [
+          70, 85, 95, 110, 105, 120, 115, 100, 145, 120, 110, 95, 100, 105, 115,
+          125, 140, 120, 110, 145, 125, 110, 135, 110, 105
+        ];
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -542,10 +781,14 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         ],
       ),
       body: ListView(
-        padding: EdgeInsets.symmetric(
-            horizontal: kIsWeb ? 28 : 16, vertical: 16),
+        padding:
+            EdgeInsets.symmetric(horizontal: kIsWeb ? 28 : 16, vertical: 16),
         children: [
+          _buildMainTimeSelector(),
+          const SizedBox(height: 16),
           _buildLineChartCard(),
+          const SizedBox(height: 16),
+          _buildBarChartCard(),
           const SizedBox(height: 16),
           Container(
             padding: const EdgeInsets.all(20),
