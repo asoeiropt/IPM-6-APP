@@ -42,6 +42,10 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
   late int _targetGlucose; // mg/dL
   late int _basalUnits; // U/dia
 
+  // Notas clínicas da consulta
+  late final TextEditingController _clinicalNotesController;
+  bool _isSavingNotes = false;
+
   final List<String> _availableSlots = [
     "9:00 AM",
     "9:30 AM",
@@ -76,6 +80,18 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     _basalUnits = int.tryParse(
             (summary['basalUnits'] ?? (_isMaria ? '22' : '18')).toString()) ??
         (_isMaria ? 22 : 18);
+
+    final initialNote = (summary['doctorNotes'] ??
+            widget.appointmentData['doctorNotes'] ??
+            '')
+        .toString();
+    _clinicalNotesController = TextEditingController(text: initialNote);
+  }
+
+  @override
+  void dispose() {
+    _clinicalNotesController.dispose();
+    super.dispose();
   }
 
   void _resetZoom() {
@@ -168,6 +184,36 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       reverseAnimationDuration: const Duration(milliseconds: 400),
       animationDuration: const Duration(milliseconds: 600),
     );
+  }
+
+  Future<void> _saveClinicalNotes() async {
+    final text = _clinicalNotesController.text.trim();
+    setState(() => _isSavingNotes = true);
+
+    try {
+      await FirebaseFirestore.instance
+          .collection('appointments')
+          .doc(widget.docId)
+          .set({
+        'doctorNotes': text,
+        'clinicalSummary': {
+          'doctorNotes': text,
+        },
+        'updatedBy': 'Dra. Joana Sílvia',
+        'updatedAt': FieldValue.serverTimestamp(),
+      }, SetOptions(merge: true));
+
+      HapticFeedback.mediumImpact();
+      _showSuccessBanner(
+        tr('Notas clínicas guardadas!', 'Clinical notes saved!'),
+      );
+    } catch (e) {
+      debugPrint('Erro ao guardar notas clínicas: $e');
+    } finally {
+      if (mounted) {
+        setState(() => _isSavingNotes = false);
+      }
+    }
   }
 
   Future<void> _rescheduleDirectly({
@@ -612,8 +658,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
       context: context,
       builder: (dialogCtx) => StatefulBuilder(
         builder: (context, setDialogState) {
-          Widget stepperRow(
-              String label, String valueStr, VoidCallback onMinus, VoidCallback onPlus) {
+          Widget stepperRow(String label, String valueStr, VoidCallback onMinus,
+              VoidCallback onPlus) {
             return Padding(
               padding: const EdgeInsets.symmetric(vertical: 8),
               child: Row(
@@ -1914,6 +1960,95 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     );
   }
 
+  // --- CARTÃO 4 DIREITA: NOTAS CLÍNICAS DA CONSULTA ---
+  Widget _buildClinicalNotesCard({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(20),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Icon(Icons.note_alt_outlined, size: 18, color: _clinicalAccent),
+              const SizedBox(width: 8),
+              Text(
+                tr('Notas Clínicas da Consulta', 'Clinical Consultation Notes'),
+                style: TextStyle(
+                  color: mainTextColor,
+                  fontSize: 15.5,
+                  fontWeight: FontWeight.bold,
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          TextField(
+            controller: _clinicalNotesController,
+            maxLines: 3,
+            style: TextStyle(color: mainTextColor, fontSize: 13.5),
+            decoration: InputDecoration(
+              hintText: tr(
+                'Registar observações clínicas, ajustes sugeridos ou recomendações...',
+                'Record clinical observations, suggested adjustments or recommendations...',
+              ),
+              hintStyle: TextStyle(color: subTextColor, fontSize: 12.5),
+              filled: true,
+              fillColor: Colors.white.withOpacity(0.03),
+              contentPadding: const EdgeInsets.all(12),
+              enabledBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: Colors.white12),
+              ),
+              focusedBorder: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(12),
+                borderSide: BorderSide(color: _clinicalAccent),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: _isSavingNotes ? null : _saveClinicalNotes,
+              icon: _isSavingNotes
+                  ? const SizedBox(
+                      width: 16,
+                      height: 16,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2,
+                        color: Colors.black,
+                      ),
+                    )
+                  : const Icon(Icons.save_outlined, size: 17),
+              label: Text(
+                tr('Guardar Notas Clínicas', 'Save Clinical Notes'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: _clinicalAccent,
+                foregroundColor: Colors.black,
+                padding: const EdgeInsets.symmetric(vertical: 12),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(12),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -2025,6 +2160,12 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
           );
+          final notesCard = _buildClinicalNotesCard(
+            cardColor: cardColor,
+            borderColor: borderColor,
+            mainTextColor: mainTextColor,
+            subTextColor: subTextColor,
+          );
 
           if (kIsWeb && constraints.maxWidth >= 900) {
             return Padding(
@@ -2056,6 +2197,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                         therapyCard,
                         const SizedBox(height: 16),
                         eventsCard,
+                        const SizedBox(height: 16),
+                        notesCard,
                       ],
                     ),
                   ),
@@ -2080,6 +2223,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
               therapyCard,
               const SizedBox(height: 16),
               eventsCard,
+              const SizedBox(height: 16),
+              notesCard,
               const SizedBox(height: 32),
             ],
           );
