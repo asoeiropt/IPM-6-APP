@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -948,6 +949,437 @@ class _CareTabState extends State<CareTab> {
     );
   }
 
+  Widget _buildHeaderRow(Color mainTextColor, Color subTextColor) {
+    return Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(tr('Centro de Saúde', 'Care Hub'),
+                style: TextStyle(
+                    color: mainTextColor,
+                    fontSize: 28,
+                    fontWeight: FontWeight.bold)),
+            const SizedBox(height: 4),
+            Text(
+                tr('A tua equipa clínica, sempre perto',
+                    'Your health team, always close'),
+                style: TextStyle(color: subTextColor, fontSize: 14)),
+          ],
+        ),
+        GestureDetector(
+          onTap: _triggerSOS,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+            decoration: BoxDecoration(
+              color: isHighContrast
+                  ? Colors.black
+                  : Colors.redAccent.withOpacity(0.2),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                  color: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : Colors.redAccent,
+                  width: 2),
+            ),
+            child: Row(
+              children: [
+                Icon(Icons.sos,
+                    color: isHighContrast
+                        ? const Color(0xFFFFD600)
+                        : Colors.redAccent,
+                    size: 20),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDoctorCard({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        children: [
+          Row(
+            children: [
+              Stack(
+                children: [
+                  CircleAvatar(
+                    radius: 28,
+                    backgroundColor: isHighContrast
+                        ? Colors.transparent
+                        : const Color(0xFF387A76),
+                    child: Icon(Icons.person,
+                        color: isHighContrast
+                            ? const Color(0xFFFFD600)
+                            : Colors.white,
+                        size: 30),
+                  ),
+                  Positioned(
+                    right: 0,
+                    bottom: 0,
+                    child: Container(
+                      width: 14,
+                      height: 14,
+                      decoration: BoxDecoration(
+                        color: isHighContrast
+                            ? const Color(0xFFFFD600)
+                            : const Color(0xFF00E676),
+                        shape: BoxShape.circle,
+                        border: Border.all(color: cardColor, width: 2.5),
+                      ),
+                    ),
+                  )
+                ],
+              ),
+              const SizedBox(width: 16),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Dra. Joana Sílvia',
+                      style: TextStyle(
+                          color: mainTextColor,
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(tr('Endocrinologista', 'Endocrinologist'),
+                      style: TextStyle(color: subTextColor, fontSize: 14)),
+                  const SizedBox(height: 4),
+                  Row(
+                    children: [
+                      Icon(Icons.circle,
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : const Color(0xFF00E676),
+                          size: 10),
+                      const SizedBox(width: 6),
+                      Text('Online',
+                          style: TextStyle(
+                              color: isHighContrast
+                                  ? const Color(0xFFFFD600)
+                                  : const Color(0xFF00E676),
+                              fontSize: 13,
+                              fontWeight: FontWeight.w600)),
+                    ],
+                  ),
+                ],
+              ),
+            ],
+          ),
+          const SizedBox(height: 20),
+          SizedBox(
+            width: double.infinity,
+            child: ElevatedButton.icon(
+              onPressed: () {
+                HapticFeedback.lightImpact();
+                Navigator.push(
+                    context,
+                    MaterialPageRoute(
+                        builder: (context) => const ChatScreen()));
+              },
+              icon: const Icon(Icons.chat_bubble_outline, size: 18),
+              label: Text(
+                tr('Enviar Mensagem', 'Send Message'),
+                style: const TextStyle(fontWeight: FontWeight.bold),
+              ),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: isHighContrast
+                    ? const Color(0xFFFFD600)
+                    : const Color(0xFF1E3A8A),
+                foregroundColor: isHighContrast ? Colors.black : Colors.white,
+                elevation: 0,
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(16),
+                ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildMedicationBanner() {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
+      decoration: BoxDecoration(
+        color: isHighContrast ? Colors.black : null,
+        gradient: isHighContrast
+            ? null
+            : const LinearGradient(
+                colors: [Color(0xFFD946EF), Color(0xFF6B21A8)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+        borderRadius: BorderRadius.circular(20),
+        border: isHighContrast
+            ? Border.all(color: const Color(0xFFFFD600), width: 2)
+            : null,
+      ),
+      child: Row(
+        children: [
+          Transform.rotate(
+            angle: -0.5,
+            child: Icon(Icons.medication,
+                color: isHighContrast ? const Color(0xFFFFD600) : Colors.white,
+                size: 28),
+          ),
+          const SizedBox(width: 12),
+          Text(tr('Renovação de Receita', 'Medication Refill Due'),
+              style: TextStyle(
+                  color:
+                      isHighContrast ? const Color(0xFFFFD600) : Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600)),
+          const Spacer(),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+            decoration: BoxDecoration(
+              color: isHighContrast
+                  ? const Color(0xFFFFD600)
+                  : Colors.black.withOpacity(0.25),
+              borderRadius: BorderRadius.circular(12),
+            ),
+            child: Text(tr('EM 3 DIAS', 'IN 3 DAYS'),
+                style: TextStyle(
+                    color: isHighContrast ? Colors.black : Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildActionCardsRow({
+    required DateTime displayDate,
+    required String displayTime,
+    required bool hasActiveVisit,
+    required String formattedDate,
+  }) {
+    return Row(
+      children: [
+        Expanded(
+          child: GestureDetector(
+            onTap: () => _showCalendarBottomSheet(
+                displayDate, displayTime, hasActiveVisit),
+            child: Container(
+              height: 160,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isHighContrast ? Colors.black : null,
+                gradient: isHighContrast
+                    ? null
+                    : const LinearGradient(
+                        colors: [Color(0xFFF43F5E), Color(0xFFBE185D)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                borderRadius: BorderRadius.circular(24),
+                border: isHighContrast
+                    ? Border.all(color: const Color(0xFFFFD600), width: 2)
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Icon(Icons.calendar_month_outlined,
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white,
+                          size: 26),
+                      _buildCardActionBadge(),
+                    ],
+                  ),
+                  const Spacer(),
+                  Text(tr('Próxima Consulta', 'Next Visit'),
+                      style: TextStyle(
+                          color: isHighContrast ? Colors.white : Colors.white70,
+                          fontSize: 13)),
+                  const SizedBox(height: 4),
+                  Text(
+                      hasActiveVisit
+                          ? '$formattedDate\n$displayTime'
+                          : tr('Sem consulta\nToca para marcar',
+                              'No visit booked\nTap to schedule'),
+                      style: TextStyle(
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white,
+                          fontSize: hasActiveVisit ? 18 : 15,
+                          fontWeight: FontWeight.bold,
+                          height: 1.2)),
+                ],
+              ),
+            ),
+          ),
+        ),
+        const SizedBox(width: 16),
+        Expanded(
+          child: GestureDetector(
+            onTap: _showHealthTrendBottomSheet,
+            child: Container(
+              height: 160,
+              padding: const EdgeInsets.all(16),
+              decoration: BoxDecoration(
+                color: isHighContrast ? Colors.black : null,
+                gradient: isHighContrast
+                    ? null
+                    : const LinearGradient(
+                        colors: [Color(0xFF2DD4BF), Color(0xFF0F766E)],
+                        begin: Alignment.topLeft,
+                        end: Alignment.bottomRight,
+                      ),
+                borderRadius: BorderRadius.circular(24),
+                border: isHighContrast
+                    ? Border.all(color: const Color(0xFFFFD600), width: 2)
+                    : null,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Icon(Icons.ios_share_rounded,
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white,
+                          size: 26),
+                      _buildCardActionBadge(),
+                    ],
+                  ),
+                  const Spacer(),
+                  Row(
+                    crossAxisAlignment: CrossAxisAlignment.end,
+                    children: List.generate(8, (index) {
+                      final heights = [
+                        10.0,
+                        20.0,
+                        15.0,
+                        30.0,
+                        25.0,
+                        40.0,
+                        20.0,
+                        35.0
+                      ];
+                      return Container(
+                        margin: const EdgeInsets.only(right: 4),
+                        width: 3,
+                        height: heights[index],
+                        color: isHighContrast
+                            ? const Color(0xFFFFD600)
+                            : Colors.white.withOpacity(0.5),
+                      );
+                    }),
+                  ),
+                  const SizedBox(height: 12),
+                  Text(tr('Tendência Glicémica', 'Health Trend'),
+                      style: TextStyle(
+                          color: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : Colors.white,
+                          fontSize: 15,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(tr('Ver Resumo', 'View Summary'),
+                      style: TextStyle(
+                          color: isHighContrast ? Colors.white : Colors.white70,
+                          fontSize: 12)),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildDailyProtocolCard({
+    required Color cardColor,
+    required Color borderColor,
+    required Color mainTextColor,
+    required Color subTextColor,
+  }) {
+    return Container(
+      padding: const EdgeInsets.all(20),
+      decoration: BoxDecoration(
+        color: cardColor,
+        borderRadius: BorderRadius.circular(24),
+        border: Border.all(color: borderColor, width: isHighContrast ? 2 : 1),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tr('Protocolo Diário', 'Daily Protocol'),
+                      style: TextStyle(
+                          color: mainTextColor,
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold)),
+                  const SizedBox(height: 2),
+                  Text(
+                      tr('Doses Atuais Prescritas',
+                          'Current Prescribed Doses'),
+                      style: TextStyle(color: subTextColor, fontSize: 12)),
+                ],
+              ),
+              Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+                decoration: BoxDecoration(
+                  color: isHighContrast
+                      ? Colors.transparent
+                      : const Color(0xFF1E3A8A).withOpacity(0.4),
+                  borderRadius: BorderRadius.circular(12),
+                  border: isHighContrast
+                      ? Border.all(color: const Color(0xFFFFD600))
+                      : null,
+                ),
+                child: Text(tr('Em Dia', 'On Track'),
+                    style: TextStyle(
+                        color: isHighContrast
+                            ? const Color(0xFFFFD600)
+                            : const Color(0xFF60A5FA),
+                        fontSize: 12,
+                        fontWeight: FontWeight.bold)),
+              )
+            ],
+          ),
+          const SizedBox(height: 20),
+          _buildProtocolItem(tr('Insulina Matinal', 'Morning Insulin'),
+              tr('8 UNIDADES', '8 UNITS'), isHighContrast),
+          const SizedBox(height: 16),
+          _buildProtocolItem(
+              tr('Metformina', 'Metformin'), '500 MG', isHighContrast),
+        ],
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) {
     final bgColor = isHighContrast ? Colors.black : const Color(0xFF090C10);
@@ -997,456 +1429,98 @@ class _CareTabState extends State<CareTab> {
 
           final String formattedDate = _formatWeekday(displayDate);
 
-          return ListView(
-            padding:
-                const EdgeInsets.only(left: 16, right: 16, top: 16, bottom: 100),
-            children: [
-              // --- HEADER & BOTÃO SOS ---
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(tr('Centro de Saúde', 'Care Hub'),
-                          style: TextStyle(
-                              color: mainTextColor,
-                              fontSize: 28,
-                              fontWeight: FontWeight.bold)),
-                      const SizedBox(height: 4),
-                      Text(
-                          tr('A tua equipa clínica, sempre perto',
-                              'Your health team, always close'),
-                          style: TextStyle(color: subTextColor, fontSize: 14)),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: _triggerSOS,
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 8),
-                      decoration: BoxDecoration(
-                        color: isHighContrast
-                            ? Colors.black
-                            : Colors.redAccent.withOpacity(0.2),
-                        borderRadius: BorderRadius.circular(20),
-                        border: Border.all(
-                            color: isHighContrast
-                                ? const Color(0xFFFFD600)
-                                : Colors.redAccent,
-                            width: 2),
-                      ),
-                      child: Row(
+          return LayoutBuilder(
+            builder: (context, constraints) {
+              if (kIsWeb && constraints.maxWidth >= 700) {
+                return Center(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 1180),
+                    child: SingleChildScrollView(
+                      padding: const EdgeInsets.fromLTRB(28, 20, 28, 110),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Icon(Icons.sos,
-                              color: isHighContrast
-                                  ? const Color(0xFFFFD600)
-                                  : Colors.redAccent,
-                              size: 20),
+                          _buildHeaderRow(mainTextColor, subTextColor),
+                          const SizedBox(height: 24),
+                          Row(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Expanded(
+                                flex: 5,
+                                child: Column(
+                                  children: [
+                                    _buildDoctorCard(
+                                      cardColor: cardColor,
+                                      borderColor: borderColor,
+                                      mainTextColor: mainTextColor,
+                                      subTextColor: subTextColor,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    _buildMedicationBanner(),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(width: 24),
+                              Expanded(
+                                flex: 6,
+                                child: Column(
+                                  children: [
+                                    _buildActionCardsRow(
+                                      displayDate: displayDate,
+                                      displayTime: displayTime,
+                                      hasActiveVisit: hasActiveVisit,
+                                      formattedDate: formattedDate,
+                                    ),
+                                    const SizedBox(height: 16),
+                                    _buildDailyProtocolCard(
+                                      cardColor: cardColor,
+                                      borderColor: borderColor,
+                                      mainTextColor: mainTextColor,
+                                      subTextColor: subTextColor,
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ],
+                          ),
                         ],
                       ),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(height: 24),
+                );
+              }
 
-              // --- CARTÃO DO MÉDICO ---
-              Container(
-                padding: const EdgeInsets.all(16),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                      color: borderColor, width: isHighContrast ? 2 : 1),
-                ),
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Stack(
-                          children: [
-                            CircleAvatar(
-                              radius: 28,
-                              backgroundColor: isHighContrast
-                                  ? Colors.transparent
-                                  : const Color(0xFF387A76),
-                              child: Icon(Icons.person,
-                                  color: isHighContrast
-                                      ? const Color(0xFFFFD600)
-                                      : Colors.white,
-                                  size: 30),
-                            ),
-                            Positioned(
-                              right: 0,
-                              bottom: 0,
-                              child: Container(
-                                width: 14,
-                                height: 14,
-                                decoration: BoxDecoration(
-                                  color: isHighContrast
-                                      ? const Color(0xFFFFD600)
-                                      : const Color(0xFF00E676),
-                                  shape: BoxShape.circle,
-                                  border:
-                                      Border.all(color: cardColor, width: 2.5),
-                                ),
-                              ),
-                            )
-                          ],
-                        ),
-                        const SizedBox(width: 16),
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text('Dra. Joana Sílvia',
-                                style: TextStyle(
-                                    color: mainTextColor,
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            Text(
-                                tr('Endocrinologista', 'Endocrinologist'),
-                                style: TextStyle(
-                                    color: subTextColor, fontSize: 14)),
-                            const SizedBox(height: 4),
-                            Row(
-                              children: [
-                                Icon(Icons.circle,
-                                    color: isHighContrast
-                                        ? const Color(0xFFFFD600)
-                                        : const Color(0xFF00E676),
-                                    size: 10),
-                                const SizedBox(width: 6),
-                                Text('Online',
-                                    style: TextStyle(
-                                        color: isHighContrast
-                                            ? const Color(0xFFFFD600)
-                                            : const Color(0xFF00E676),
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600)),
-                              ],
-                            ),
-                          ],
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    SizedBox(
-                      width: double.infinity,
-                      child: ElevatedButton.icon(
-                        onPressed: () {
-                          HapticFeedback.lightImpact();
-                          Navigator.push(
-                              context,
-                              MaterialPageRoute(
-                                  builder: (context) =>
-                                      const ChatScreen()));
-                        },
-                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
-                        label: Text(
-                          tr('Enviar Mensagem', 'Send Message'),
-                          style: const TextStyle(fontWeight: FontWeight.bold),
-                        ),
-                        style: ElevatedButton.styleFrom(
-                          backgroundColor: isHighContrast
-                              ? const Color(0xFFFFD600)
-                              : const Color(0xFF1E3A8A),
-                          foregroundColor:
-                              isHighContrast ? Colors.black : Colors.white,
-                          elevation: 0,
-                          padding: const EdgeInsets.symmetric(vertical: 14),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // --- BANNER DE MEDICAÇÃO ---
-              Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 18),
-                decoration: BoxDecoration(
-                  color: isHighContrast ? Colors.black : null,
-                  gradient: isHighContrast
-                      ? null
-                      : const LinearGradient(
-                          colors: [Color(0xFFD946EF), Color(0xFF6B21A8)],
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                        ),
-                  borderRadius: BorderRadius.circular(20),
-                  border: isHighContrast
-                      ? Border.all(color: const Color(0xFFFFD600), width: 2)
-                      : null,
-                ),
-                child: Row(
-                  children: [
-                    Transform.rotate(
-                      angle: -0.5,
-                      child: Icon(Icons.medication,
-                          color: isHighContrast
-                              ? const Color(0xFFFFD600)
-                              : Colors.white,
-                          size: 28),
-                    ),
-                    const SizedBox(width: 12),
-                    Text(
-                        tr('Renovação de Receita',
-                            'Medication Refill Due'),
-                        style: TextStyle(
-                            color: isHighContrast
-                                ? const Color(0xFFFFD600)
-                                : Colors.white,
-                            fontSize: 15,
-                            fontWeight: FontWeight.w600)),
-                    const Spacer(),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 10, vertical: 6),
-                      decoration: BoxDecoration(
-                        color: isHighContrast
-                            ? const Color(0xFFFFD600)
-                            : Colors.black.withOpacity(0.25),
-                        borderRadius: BorderRadius.circular(12),
-                      ),
-                      child: Text(tr('EM 3 DIAS', 'IN 3 DAYS'),
-                          style: TextStyle(
-                              color:
-                                  isHighContrast ? Colors.black : Colors.white,
-                              fontSize: 11,
-                              fontWeight: FontWeight.bold)),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 16),
-
-              // --- CARTÕES QUADRADOS ---
-              Row(
+              return ListView(
+                padding: const EdgeInsets.only(
+                    left: 16, right: 16, top: 16, bottom: 100),
                 children: [
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: () => _showCalendarBottomSheet(
-                          displayDate, displayTime, hasActiveVisit),
-                      child: Container(
-                        height: 160,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isHighContrast ? Colors.black : null,
-                          gradient: isHighContrast
-                              ? null
-                              : const LinearGradient(
-                                  colors: [
-                                    Color(0xFFF43F5E),
-                                    Color(0xFFBE185D)
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                          borderRadius: BorderRadius.circular(24),
-                          border: isHighContrast
-                              ? Border.all(
-                                  color: const Color(0xFFFFD600), width: 2)
-                              : null,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Icon(Icons.calendar_month_outlined,
-                                    color: isHighContrast
-                                        ? const Color(0xFFFFD600)
-                                        : Colors.white,
-                                    size: 26),
-                                _buildCardActionBadge(),
-                              ],
-                            ),
-                            const Spacer(),
-                            Text(tr('Próxima Consulta', 'Next Visit'),
-                                style: TextStyle(
-                                    color: isHighContrast
-                                        ? Colors.white
-                                        : Colors.white70,
-                                    fontSize: 13)),
-                            const SizedBox(height: 4),
-                            Text(
-                                hasActiveVisit
-                                    ? '$formattedDate\n$displayTime'
-                                    : tr('Sem consulta\nToca para marcar',
-                                        'No visit booked\nTap to schedule'),
-                                style: TextStyle(
-                                    color: isHighContrast
-                                        ? const Color(0xFFFFD600)
-                                        : Colors.white,
-                                    fontSize: hasActiveVisit ? 18 : 15,
-                                    fontWeight: FontWeight.bold,
-                                    height: 1.2)),
-                          ],
-                        ),
-                      ),
-                    ),
+                  _buildHeaderRow(mainTextColor, subTextColor),
+                  const SizedBox(height: 24),
+                  _buildDoctorCard(
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    mainTextColor: mainTextColor,
+                    subTextColor: subTextColor,
                   ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: GestureDetector(
-                      onTap: _showHealthTrendBottomSheet,
-                      child: Container(
-                        height: 160,
-                        padding: const EdgeInsets.all(16),
-                        decoration: BoxDecoration(
-                          color: isHighContrast ? Colors.black : null,
-                          gradient: isHighContrast
-                              ? null
-                              : const LinearGradient(
-                                  colors: [
-                                    Color(0xFF2DD4BF),
-                                    Color(0xFF0F766E)
-                                  ],
-                                  begin: Alignment.topLeft,
-                                  end: Alignment.bottomRight,
-                                ),
-                          borderRadius: BorderRadius.circular(24),
-                          border: isHighContrast
-                              ? Border.all(
-                                  color: const Color(0xFFFFD600), width: 2)
-                              : null,
-                        ),
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Row(
-                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                              children: [
-                                Icon(Icons.ios_share_rounded,
-                                    color: isHighContrast
-                                        ? const Color(0xFFFFD600)
-                                        : Colors.white,
-                                    size: 26),
-                                _buildCardActionBadge(),
-                              ],
-                            ),
-                            const Spacer(),
-                            Row(
-                              crossAxisAlignment: CrossAxisAlignment.end,
-                              children: List.generate(8, (index) {
-                                final heights = [
-                                  10.0,
-                                  20.0,
-                                  15.0,
-                                  30.0,
-                                  25.0,
-                                  40.0,
-                                  20.0,
-                                  35.0
-                                ];
-                                return Container(
-                                  margin: const EdgeInsets.only(right: 4),
-                                  width: 3,
-                                  height: heights[index],
-                                  color: isHighContrast
-                                      ? const Color(0xFFFFD600)
-                                      : Colors.white.withOpacity(0.5),
-                                );
-                              }),
-                            ),
-                            const SizedBox(height: 12),
-                            Text(tr('Tendência Glicémica', 'Health Trend'),
-                                style: TextStyle(
-                                    color: isHighContrast
-                                        ? const Color(0xFFFFD600)
-                                        : Colors.white,
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            Text(tr('Ver Resumo', 'View Summary'),
-                                style: TextStyle(
-                                    color: isHighContrast
-                                        ? Colors.white
-                                        : Colors.white70,
-                                    fontSize: 12)),
-                          ],
-                        ),
-                      ),
-                    ),
+                  const SizedBox(height: 16),
+                  _buildMedicationBanner(),
+                  const SizedBox(height: 16),
+                  _buildActionCardsRow(
+                    displayDate: displayDate,
+                    displayTime: displayTime,
+                    hasActiveVisit: hasActiveVisit,
+                    formattedDate: formattedDate,
+                  ),
+                  const SizedBox(height: 16),
+                  _buildDailyProtocolCard(
+                    cardColor: cardColor,
+                    borderColor: borderColor,
+                    mainTextColor: mainTextColor,
+                    subTextColor: subTextColor,
                   ),
                 ],
-              ),
-              const SizedBox(height: 16),
-
-              // --- PROTOCOLO DIÁRIO ---
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  color: cardColor,
-                  borderRadius: BorderRadius.circular(24),
-                  border: Border.all(
-                      color: borderColor, width: isHighContrast ? 2 : 1),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                      children: [
-                        Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
-                          children: [
-                            Text(tr('Protocolo Diário', 'Daily Protocol'),
-                                style: TextStyle(
-                                    color: mainTextColor,
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.bold)),
-                            const SizedBox(height: 2),
-                            Text(
-                                tr('Doses Atuais Prescritas',
-                                    'Current Prescribed Doses'),
-                                style: TextStyle(
-                                    color: subTextColor, fontSize: 12)),
-                          ],
-                        ),
-                        Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 12, vertical: 6),
-                          decoration: BoxDecoration(
-                            color: isHighContrast
-                                ? Colors.transparent
-                                : const Color(0xFF1E3A8A).withOpacity(0.4),
-                            borderRadius: BorderRadius.circular(12),
-                            border: isHighContrast
-                                ? Border.all(color: const Color(0xFFFFD600))
-                                : null,
-                          ),
-                          child: Text(tr('Em Dia', 'On Track'),
-                              style: TextStyle(
-                                  color: isHighContrast
-                                      ? const Color(0xFFFFD600)
-                                      : const Color(0xFF60A5FA),
-                                  fontSize: 12,
-                                  fontWeight: FontWeight.bold)),
-                        )
-                      ],
-                    ),
-                    const SizedBox(height: 20),
-                    _buildProtocolItem(
-                        tr('Insulina Matinal', 'Morning Insulin'),
-                        tr('8 UNIDADES', '8 UNITS'),
-                        isHighContrast),
-                    const SizedBox(height: 16),
-                    _buildProtocolItem(
-                        tr('Metformina', 'Metformin'), '500 MG', isHighContrast),
-                  ],
-                ),
-              )
-            ],
+              );
+            },
           );
         },
       ),
