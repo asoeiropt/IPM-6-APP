@@ -1133,65 +1133,36 @@ class _CareTabState extends State<CareTab> {
                       ],
                     ),
                     const SizedBox(height: 20),
-                    Row(
-                      children: [
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () {
-                              HapticFeedback.lightImpact();
-                              Navigator.push(
-                                  context,
-                                  MaterialPageRoute(
-                                      builder: (context) =>
-                                          const ChatScreen()));
-                            },
-                            icon: const Icon(Icons.chat_bubble_outline,
-                                size: 18),
-                            label: Text(tr('Mensagem', 'Message')),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isHighContrast
-                                  ? Colors.black
-                                  : const Color(0xFF1E293B),
-                              foregroundColor: isHighContrast
-                                  ? const Color(0xFFFFD600)
-                                  : Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(16),
-                                side: isHighContrast
-                                    ? const BorderSide(
-                                        color: Color(0xFFFFD600), width: 2)
-                                    : BorderSide.none,
-                              ),
-                            ),
+                    SizedBox(
+                      width: double.infinity,
+                      child: ElevatedButton.icon(
+                        onPressed: () {
+                          HapticFeedback.lightImpact();
+                          Navigator.push(
+                              context,
+                              MaterialPageRoute(
+                                  builder: (context) =>
+                                      const ChatScreen()));
+                        },
+                        icon: const Icon(Icons.chat_bubble_outline, size: 18),
+                        label: Text(
+                          tr('Enviar Mensagem', 'Send Message'),
+                          style: const TextStyle(fontWeight: FontWeight.bold),
+                        ),
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: isHighContrast
+                              ? const Color(0xFFFFD600)
+                              : const Color(0xFF1E3A8A),
+                          foregroundColor:
+                              isHighContrast ? Colors.black : Colors.white,
+                          elevation: 0,
+                          padding: const EdgeInsets.symmetric(vertical: 14),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(16),
                           ),
                         ),
-                        const SizedBox(width: 12),
-                        Expanded(
-                          child: ElevatedButton.icon(
-                            onPressed: () => _showCalendarBottomSheet(
-                                displayDate, displayTime, hasActiveVisit),
-                            icon: const Icon(Icons.calendar_today_outlined,
-                                size: 18),
-                            label: Text(hasActiveVisit
-                                ? tr('Gerir Visita', 'Manage Visit')
-                                : tr('Marcar', 'Book Visit')),
-                            style: ElevatedButton.styleFrom(
-                              backgroundColor: isHighContrast
-                                  ? const Color(0xFFFFD600)
-                                  : const Color(0xFF1E3A8A),
-                              foregroundColor:
-                                  isHighContrast ? Colors.black : Colors.white,
-                              elevation: 0,
-                              padding: const EdgeInsets.symmetric(vertical: 14),
-                              shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(16)),
-                            ),
-                          ),
-                        ),
-                      ],
-                    )
+                      ),
+                    ),
                   ],
                 ),
               ),
