@@ -1,6 +1,7 @@
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -2244,48 +2245,103 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
           ),
         ],
       ),
-      body: ListView(
-        padding: const EdgeInsets.all(16),
-        children: [
-          _buildMainTimeSelector(),
-          const SizedBox(height: 16),
-          _buildLineChartCard(),
-          const SizedBox(height: 16),
-          _buildClinicalMetricsCard(),
-          const SizedBox(height: 16),
-          _buildBarChartCard(),
-          const SizedBox(height: 16),
-          _buildAppointmentCard(
+      body: LayoutBuilder(
+        builder: (context, constraints) {
+          final appointmentCard = _buildAppointmentCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
             trendInfo: trendInfo,
             contextNote: contextNote,
-          ),
-          const SizedBox(height: 16),
-          _buildTherapeuticParamsCard(
+          );
+          final therapyCard = _buildTherapeuticParamsCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
-          ),
-          const SizedBox(height: 16),
-          _buildRecentEventsCard(
+          );
+          final eventsCard = _buildRecentEventsCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
-          ),
-          const SizedBox(height: 16),
-          _buildClinicalNotesCard(
+          );
+          final notesCard = _buildClinicalNotesCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
-          ),
-          const SizedBox(height: 32),
-        ],
+          );
+
+          if (kIsWeb && constraints.maxWidth >= 700) {
+            return Center(
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(maxWidth: 1240),
+                child: Padding(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Expanded(
+                        flex: 7,
+                        child: ListView(
+                          children: [
+                            _buildMainTimeSelector(),
+                            const SizedBox(height: 16),
+                            _buildLineChartCard(),
+                            const SizedBox(height: 16),
+                            _buildClinicalMetricsCard(),
+                            const SizedBox(height: 16),
+                            _buildBarChartCard(),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 24),
+                      Expanded(
+                        flex: 5,
+                        child: ListView(
+                          children: [
+                            appointmentCard,
+                            const SizedBox(height: 16),
+                            therapyCard,
+                            const SizedBox(height: 16),
+                            eventsCard,
+                            const SizedBox(height: 16),
+                            notesCard,
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            );
+          }
+
+          return ListView(
+            padding: const EdgeInsets.all(16),
+            children: [
+              _buildMainTimeSelector(),
+              const SizedBox(height: 16),
+              _buildLineChartCard(),
+              const SizedBox(height: 16),
+              _buildClinicalMetricsCard(),
+              const SizedBox(height: 16),
+              _buildBarChartCard(),
+              const SizedBox(height: 16),
+              appointmentCard,
+              const SizedBox(height: 16),
+              therapyCard,
+              const SizedBox(height: 16),
+              eventsCard,
+              const SizedBox(height: 16),
+              notesCard,
+              const SizedBox(height: 32),
+            ],
+          );
+        },
       ),
     );
   }
