@@ -1,7 +1,6 @@
 import 'dart:math' as math;
 import 'package:cloud_firestore/cloud_firestore.dart';
 import 'package:fl_chart/fl_chart.dart';
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:intl/intl.dart';
@@ -11,6 +10,7 @@ import '../app_data.dart';
 import '../fcm_notification_service.dart';
 import 'doctor_chat_screen.dart';
 import 'doctor_dashboard.dart';
+import 'doctor_profile_screen.dart';
 
 class DoctorPatientDetailScreen extends StatefulWidget {
   final String docId;
@@ -70,15 +70,13 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
         (widget.appointmentData['status'] ?? '').toString() == 'cancelled';
     final rawDate = (widget.appointmentData['date'] ?? '').toString().trim();
     final rawTime = (widget.appointmentData['time'] ?? '').toString().trim();
-    _currentDate =
-        (_isCancelled || rawDate.isEmpty) ? '--' : rawDate;
-    _currentTime =
-        (_isCancelled || rawTime.isEmpty) ? '--' : rawTime;
+    _currentDate = (_isCancelled || rawDate.isEmpty) ? '--' : rawDate;
+    _currentTime = (_isCancelled || rawTime.isEmpty) ? '--' : rawTime;
 
     final summary = _summary;
-    _icRatio = int.tryParse((summary['icRatio'] ?? (_isMaria ? '10' : '12'))
-            .toString()) ??
-        (_isMaria ? 10 : 12);
+    _icRatio =
+        int.tryParse((summary['icRatio'] ?? (_isMaria ? '10' : '12')).toString()) ??
+            (_isMaria ? 10 : 12);
     _isf =
         int.tryParse((summary['isf'] ?? (_isMaria ? '45' : '50')).toString()) ??
             (_isMaria ? 45 : 50);
@@ -2129,9 +2127,8 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
     final mainTextColor =
         isHighContrast ? const Color(0xFFFFD600) : Colors.white;
     final subTextColor = isHighContrast ? Colors.white70 : Colors.white54;
-    final borderColor = isHighContrast
-        ? _clinicalAccent
-        : Colors.white.withOpacity(0.08);
+    final borderColor =
+        isHighContrast ? _clinicalAccent : Colors.white.withOpacity(0.08);
 
     final trendInfo = GlycemicRocTrend.fromPoints(
       const [],
@@ -2208,100 +2205,87 @@ class _DoctorPatientDetailScreenState extends State<DoctorPatientDetailScreen> {
                   color: _clinicalAccent, fontWeight: FontWeight.bold),
             ),
           ),
-          const SizedBox(width: 8),
+          Padding(
+            padding: const EdgeInsets.only(right: 16.0, left: 4.0),
+            child: GestureDetector(
+              onTap: () async {
+                HapticFeedback.lightImpact();
+                await Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (_) => DoctorProfileScreen(
+                      onSettingsChanged: () {
+                        if (mounted) setState(() {});
+                      },
+                    ),
+                  ),
+                );
+                if (mounted) setState(() {});
+              },
+              child: Container(
+                padding: const EdgeInsets.all(2),
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(
+                      color: isHighContrast ? mainTextColor : Colors.white24,
+                      width: 1),
+                ),
+                child: CircleAvatar(
+                  radius: 15,
+                  backgroundColor: isHighContrast
+                      ? const Color(0xFFFFD600)
+                      : const Color(0xFF387A76),
+                  child: Icon(Icons.person,
+                      color: isHighContrast ? Colors.black : Colors.white,
+                      size: 18),
+                ),
+              ),
+            ),
+          ),
         ],
       ),
-      body: LayoutBuilder(
-        builder: (context, constraints) {
-          final appointmentCard = _buildAppointmentCard(
+      body: ListView(
+        padding: const EdgeInsets.all(16),
+        children: [
+          _buildMainTimeSelector(),
+          const SizedBox(height: 16),
+          _buildLineChartCard(),
+          const SizedBox(height: 16),
+          _buildClinicalMetricsCard(),
+          const SizedBox(height: 16),
+          _buildBarChartCard(),
+          const SizedBox(height: 16),
+          _buildAppointmentCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
             trendInfo: trendInfo,
             contextNote: contextNote,
-          );
-          final therapyCard = _buildTherapeuticParamsCard(
+          ),
+          const SizedBox(height: 16),
+          _buildTherapeuticParamsCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
-          );
-          final eventsCard = _buildRecentEventsCard(
+          ),
+          const SizedBox(height: 16),
+          _buildRecentEventsCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
-          );
-          final notesCard = _buildClinicalNotesCard(
+          ),
+          const SizedBox(height: 16),
+          _buildClinicalNotesCard(
             cardColor: cardColor,
             borderColor: borderColor,
             mainTextColor: mainTextColor,
             subTextColor: subTextColor,
-          );
-
-          if (kIsWeb && constraints.maxWidth >= 900) {
-            return Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 16),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(
-                    flex: 7,
-                    child: ListView(
-                      children: [
-                        _buildMainTimeSelector(),
-                        const SizedBox(height: 16),
-                        _buildLineChartCard(),
-                        const SizedBox(height: 16),
-                        _buildClinicalMetricsCard(),
-                        const SizedBox(height: 16),
-                        _buildBarChartCard(),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 24),
-                  Expanded(
-                    flex: 5,
-                    child: ListView(
-                      children: [
-                        appointmentCard,
-                        const SizedBox(height: 16),
-                        therapyCard,
-                        const SizedBox(height: 16),
-                        eventsCard,
-                        const SizedBox(height: 16),
-                        notesCard,
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            );
-          }
-
-          return ListView(
-            padding: const EdgeInsets.all(16),
-            children: [
-              _buildMainTimeSelector(),
-              const SizedBox(height: 16),
-              _buildLineChartCard(),
-              const SizedBox(height: 16),
-              _buildClinicalMetricsCard(),
-              const SizedBox(height: 16),
-              _buildBarChartCard(),
-              const SizedBox(height: 16),
-              appointmentCard,
-              const SizedBox(height: 16),
-              therapyCard,
-              const SizedBox(height: 16),
-              eventsCard,
-              const SizedBox(height: 16),
-              notesCard,
-              const SizedBox(height: 32),
-            ],
-          );
-        },
+          ),
+          const SizedBox(height: 32),
+        ],
       ),
     );
   }
