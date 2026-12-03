@@ -5,7 +5,8 @@
 **Cross-Platform Clinical Decision Support & Type 1 Diabetes Management Application**  
 *Aplicação Multiplataforma de Apoio à Decisão Clínica e Gestão da Diabetes Tipo 1*
 
-<a href="https://smartglycoai.web.app/">
+<p>
+  <a href="https://smartglycoai.web.app/">
     <img src="https://img.shields.io/badge/Firebase%20Hosting-smartglycoai.web.app-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase Hosting" />
   </a>
   <a href="https://smartglycoai.vercel.app/">
@@ -20,6 +21,7 @@
   <a href="./LICENSE.md">
     <img src="https://img.shields.io/badge/License-Proprietary%20Academic%20Evaluation-b91c1c?style=for-the-badge" alt="License" />
   </a>
+</p>
 
 <p>
   <b>🌐 Language / Idioma:</b><br/>
