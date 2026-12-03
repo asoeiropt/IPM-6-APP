@@ -5,17 +5,21 @@
 **Cross-Platform Clinical Decision Support & Type 1 Diabetes Management Application**  
 *Aplicação Multiplataforma de Apoio à Decisão Clínica e Gestão da Diabetes Tipo 1*
 
-<p>
-[![Firebase Hosting](https://img.shields.io/badge/Firebase_Hosting-smartglycoai.web.app-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)](https://smartglycoai.web.app/)
-[![Project Site](https://img.shields.io/badge/Project_Site-smartglycoai.vercel.app-0070f3?style=for-the-badge&logo=vercel&logoColor=white)](https://smartglycoai.vercel.app/)
-![Flutter](https://img.shields.io/badge/Flutter-Android_iOS_Web-02569B?style=for-the-badge&logo=flutter&logoColor=white)
-![Dart](https://img.shields.io/badge/Dart-3.11%2B-0175C2?style=for-the-badge&logo=dart&logoColor=white)
-![Firebase](https://img.shields.io/badge/Firebase-Firestore_%26_FCM_v1-FFCA28?style=for-the-badge&logo=firebase&logoColor=black)
-![Android](https://img.shields.io/badge/Android-API_26%2B_SDK_36-3DDC84?style=for-the-badge&logo=android&logoColor=white)
-![iOS](https://img.shields.io/badge/iOS-Swift_%2F_Xcode-000000?style=for-the-badge&logo=apple&logoColor=white)
-![Gradle](https://img.shields.io/badge/Gradle-9.5.0_KTS-02303A?style=for-the-badge&logo=gradle&logoColor=white)
-[![License](https://img.shields.io/badge/License-Academic_Evaluation-b91c1c?style=for-the-badge)](./LICENSE.md)
-</p>
+<a href="https://smartglycoai.web.app/">
+    <img src="https://img.shields.io/badge/Firebase%20Hosting-smartglycoai.web.app-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase Hosting" />
+  </a>
+  <a href="https://smartglycoai.vercel.app/">
+    <img src="https://img.shields.io/badge/Web%20Portal-smartglycoai.vercel.app-0070f3?style=for-the-badge&logo=vercel&logoColor=white" alt="Web Portal" />
+  </a>
+  <img src="https://img.shields.io/badge/Flutter-Cross--Platform-02569B?style=for-the-badge&logo=flutter&logoColor=white" alt="Flutter" />
+  <img src="https://img.shields.io/badge/Dart-3.x-0175C2?style=for-the-badge&logo=dart&logoColor=white" alt="Dart" />
+  <img src="https://img.shields.io/badge/Firebase-Firestore%20%26%20FCM-FFCA28?style=for-the-badge&logo=firebase&logoColor=black" alt="Firebase" />
+  <img src="https://img.shields.io/badge/Android-API%2026%2B%20(SDK%2036)-3DDC84?style=for-the-badge&logo=android&logoColor=white" alt="Android" />
+  <img src="https://img.shields.io/badge/iOS-Swift%20%2F%20Xcode-000000?style=for-the-badge&logo=apple&logoColor=white" alt="iOS" />
+  <img src="https://img.shields.io/badge/Gradle-9.5.0%20KTS-02303A?style=for-the-badge&logo=gradle&logoColor=white" alt="Gradle" />
+  <a href="./LICENSE.md">
+    <img src="https://img.shields.io/badge/License-Proprietary%20Academic%20Evaluation-b91c1c?style=for-the-badge" alt="License" />
+  </a>
 
 <p>
   <b>🌐 Language / Idioma:</b><br/>
