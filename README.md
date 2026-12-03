@@ -25,7 +25,7 @@
 
 <p>
   <b>🌐 Language / Idioma:</b><br/>
-  <a href="#english"><b>🇬🇧 English Version</b></a> &nbsp;|&nbsp; <a href="#portugues"><b>🇵🇹 Versão em Português</b></a>
+  <a href="#english"><b> English Version</b></a> &nbsp;|&nbsp; <a href="#portugues"><b>🇵🇹 Versão em Português</b></a>
 </p>
 
 </div>
@@ -33,7 +33,7 @@
 ---
 
 <a id="english"></a>
-## 🇬🇧 English Documentation
+## English Documentation
 
 ### 📖 Table of Contents
 1. [Project Overview & Vision](#en-overview)
