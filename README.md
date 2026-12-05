@@ -837,6 +837,4 @@ flutter build ipa --release
 
 Desenvolvido pelo **Grupo 6** no âmbito da unidade curricular de **Interação Pessoa-Máquina (IPM 2026/2027)** na **NOVA School of Science and Technology (NOVA FCT)**.
 
-- **Licença:** Distribuído exclusivamente sob a **Licença Proprietária de Avaliação Académica** — consultar [`LICENSE.md`](./LICENSE.md) para os termos completos, restrições e condições de avaliação.
-
 > ⚠️ **Aviso Médico:** A SmartGlycoAI é um protótipo académico de engenharia de software e investigação. **Não constitui um dispositivo médico certificado** e **não deve** ser utilizada para diagnóstico clínico real, cálculo de dosagem de insulina ou decisões terapêuticas.
